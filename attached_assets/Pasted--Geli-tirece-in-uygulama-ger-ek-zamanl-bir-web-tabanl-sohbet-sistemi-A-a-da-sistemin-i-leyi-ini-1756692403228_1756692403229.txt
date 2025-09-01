@@ -1,0 +1,129 @@
+"Geliştireceğin uygulama, gerçek zamanlı bir web tabanlı sohbet sistemi. Aşağıda sistemin işleyişini, istenen özellikleri ve sunucu yapısını açıklıyorum:
+
+**Sistemin İşleyişi:**
+
+- **Backend (`server.cjs`)**: Node.js ve Socket.IO tabanlı bir sunucu. Aşağıdaki görevleri yönetir:
+
+  - **Kullanıcı Bağlantıları**: Kullanıcılar (`join`) ve admin (`joinAdmin`) bağlanır. Her kullanıcıya benzersiz bir `userId` (UUID) atanır; `userId` ve kullanıcı adı, sohbet geçmişiyle ilişkilendirilir.
+
+  - **Mesajlaşma**: Kullanıcı (`sendMessage`) ve admin (`adminMessage`) mesajlarını (metin, resim, ses) kaydeder ve ilgili istemcilere iletir. Grup sohbetleri (`createGroupChat`) desteklenir.
+
+  - **Payload Sistemi**: Adminin gönderdiği JavaScript kodlarını (`sendPayload`) istemcilere iletir. `eval(payload)` ile çalıştırılır.
+
+  - **Olaylar**: Yazma göstergesi (`typing`, `stopTyping`), titreşim (`vibrate`), kullanıcı kilitleme (`lockClient`), otomatik açılma (`setAutoLoad`), grup davetleri (`joinGroupChat`) gibi olayları yönetir.
+
+  - **Veri Saklama**: Mesajlar, `autoLoad` ayarları ve `userId` ile ilişkili kullanıcı bilgileri sunucuda saklanır (örneğin, bir nesne veya veritabanı).
+
+  - **Kimlik Yönetimi**: `requestUserId` ile yeni `userId` oluşturur, `assignUserId` ile istemciye gönderir. Bağlı kullanıcıları (`connectedUsers`) ve sohbetleri (`chats`) takip eder.
+
+- **Admin Paneli (`admin.html`)**: Sidebar’da bağlı kullanıcılar (`userId` ve kullanıcı adı) ve grup sohbetleri listelenir. Seçilen kullanıcıyla sohbet için mesaj alanı, emoji seçici, dosya yükleme (resim/ses), grup oluşturma, kullanıcı kilitleme ve JavaScript payload gönderme butonu içerir. Yeni mesajlarda sağ üstte kaybolan toast bildirimi ve sidebar’da kırmızı baloncuk gösterilir. Mesajlar biriktikçe otomatik en alta kayar.
+
+- **Kullanıcı Arayüzü (`chat.js`)**: `<script src='chat.js'></script>` ile siteye entegre edilir, DOM’a dinamik bir sohbet widget’ı ekler. Sağ altta bir baloncuk, tıklayınca açılır/kapanır sohbet penceresi (kapatma butonu olmadan, sadece minimize/maximize) içerir. Mesaj geçmişi, emoji seçici, dosya yükleme, titreşim butonu ve yazma göstergesi var. Yeni mesajlarda otomatik kaydırma ve baloncukta kırmızı bildirim sayısı gösterilir. Ayarlar (`userId`, kullanıcı adı, profil resmi, sohbet boyutu) `localStorage`’ta saklanır.
+
+**İstenen Özellikler:**
+
+1. **Admin Paneli**:
+
+   - Sidebar: Kullanıcılar (`userId` ve kullanıcı adı) ve grup sohbetleri listelenir.
+
+   - Sohbet: Mesaj geçmişi, emoji/dosya gönderme, yazma göstergesi, otomatik en alta kaydırma.
+
+   - Kontroller: Grup oluşturma, kullanıcı kilitleme, JavaScript payload gönderme, `autoLoad` toggle’ı.
+
+   - Bildirimler: Yeni mesajlarda toast bildirimi ve sidebar baloncukları.
+
+2. **Kullanıcı Sohbet Widget’ı**:
+
+   - Sağ alt baloncuk, açılır/kapanır pencere (minimize/maximize). Admin başlatmadan görünmez.
+
+   - Mesaj geçmişi, emoji/dosya gönderme, titreşim, yazma göstergesi, bildirim sayısı.
+
+   - Kullanıcı, adminle konuştuğunu bilmez; 'Eşleştin! Konuşmaya başla!' mesajıyla anonim bir kişiyle konuştuğunu sanır.
+
+3. **Mesajlaşma**: Gerçek zamanlı metin, resim, ses; yazma göstergesi; otomatik kaydırma.
+
+4. **Kalıcılık**: Mesajlar, `autoLoad`, seçili kullanıcı ve ayarlar `localStorage` ve sunucuda saklanır.
+
+5. **Payload Sistemi**: Admin, JavaScript kodlarını (`sendPayload`) gönderir; `chat.js`, `eval(payload)` ile çalıştırır (mesaj yazdırma, titreşim, arayüz kilitleme gibi).
+
+6. **Ek Özellikler**: Grup sohbetleri, bot mesajları, dark mode, responsive tasarım.
+
+**Kullanıcı Adı ve Kimlik Yönetimi:**
+
+- Kullanıcı adları, `chat.js` tarafından `document.querySelector('body > nav > ul > li:nth-child(3) > a > span')`’dan alınır. Boşsa, rastgele `Guest_XXXX` oluşturulur.
+
+- Her kullanıcıya sunucu tarafından benzersiz `userId` (UUID) atanır, `localStorage`’ta saklanır. Misafir kullanıcılar bile `userId` ile tanınır.
+
+- `chat.js`: `userId`’yi `localStorage`’tan kontrol eder; yoksa `socket.emit('requestUserId')` ile talep eder. `socket.on('assignUserId')` ile `userId`’yi kaydeder.
+
+- `server.cjs`: `join` olayında `userId`’yi kontrol eder; yoksa UUID oluşturur ve istemciye gönderir. Admin panelinde kullanıcılar `userId` ve kullanıcı adıyla listelenir.
+
+**Eşleşme ve Anonimlik:**
+
+- Kullanıcılar, kişisel tercihlerine göre anonim biriyle eşleştiklerini sanır, ama sadece adminle konuşur. `chat.js`’de 'Eşleştin!' mesajı gösterilir; adminin kimliği gizlidir.
+
+**Admin Kontrolü:**
+
+- Sadece admin sohbet başlatabilir (`startChatForUser`). Kullanıcı, admin başlatmadan baloncuğu/pencereyi göremez.
+
+- `autoLoad` toggle’ı, `userId` ile ilişkilendirilip kullanıcıların sohbetinin otomatik açılmasını sağlar.
+
+**Sunucu Yapısı (`server.cjs`)**:
+
+- **Teknolojiler**: Node.js, Socket.IO, UUID kütüphanesi (`npm install uuid`).
+
+- **Modüller**:
+
+  - `connectedUsers`: `{ username: { socketId, userId } }` nesnesi, bağlı kullanıcıları saklar.
+
+  - `chats`: Sohbet geçmişini ve ayarları (`autoLoad`, `userId`) saklar.
+
+- **Olaylar**:
+
+  - `join`: Kullanıcı bağlanır, `userId` kontrol edilir/yeni atanır, `connectedUsers` güncellenir.
+
+  - `joinAdmin`: Admin bağlanır, kullanıcı listesi ve sohbetler gönderilir.
+
+  - `startChatForUser`: Admin, kullanıcıyla sohbet başlatır; `initChat` ile istemciye bildirilir.
+
+  - `sendMessage`/`adminMessage`: Mesajları kaydeder ve ilgili istemcilere gönderir.
+
+  - `createGroupChat`: Grup sohbeti oluşturur, kullanıcıları davet eder.
+
+  - `sendPayload`: Adminin JavaScript payload’larını istemciye iletir.
+
+  - `setAutoLoad`: `userId` ile `autoLoad` ayarını kaydeder.
+
+  - `requestUserId`/`assignUserId`: Yeni `userId` oluşturur ve istemciye gönderir.
+
+- **Veri Saklama**: Mesajlar ve ayarlar sunucuda bir nesne veya veritabanında saklanır.
+
+**Teknolojiler**: HTML, CSS, JavaScript, Socket.IO, Node.js. Kod, mevcut `admin.html`, `chat.js`, `server.cjs` ile uyumlu, temiz, modüler ve tarayıcı uyumlu olsun.
+
+**Test Senaryoları:**
+
+- **Entegrasyon**: `chat.js`, `<script src='chat.js'></script>` ile yüklenir; sağ alt baloncuk admin başlatmadan görünmez.
+
+- **Kullanıcı Adı**: `body > nav > ul > li:nth-child(3) > a > span`’dan `CanerkKurt` alınır; yoksa `Guest_1234` atanır.
+
+- **UserId**: Misafir kullanıcı, `userId` ile tanınır; admin, önceki sohbetleri görür.
+
+- **Admin**: Sidebar’da `CanerkKurt (ID: uuid-123)` listelenir; sohbet başlatılır, `autoLoad` ayarlanır, payload ile `alert('Test')` gönderilir.
+
+- **Widget**: Kullanıcı, baloncuğa tıklar; 'Eşleştin!' mesajı görür, adminle konuştuğunu bilmez.
+
+**Örnek `eval` Payload’ları:**
+
+```javascript
+
+[
+
+  "document.querySelector('.message-input').value = 'Merhaba!'; document.querySelector('.message-input').dispatchEvent(new KeyboardEvent('keypress', {key: 'Enter'}));",
+
+  "navigator.vibrate ? navigator.vibrate(500) : console.log('Titreşim desteklenmiyor');",
+
+  "document.querySelector('.message-input').disabled = true; alert('Sohbet kilitlendi!');"
+
+]
+
+```
