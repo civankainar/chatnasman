@@ -176,14 +176,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     
     // Check if this is admin panel connection using query parameter
     const query = socket.handshake.query;
-    console.log('[DEBUG] Socket query parameters:', query);
-    
-    const isAdminConnection = (
-      query.isAdmin === 'true' ||
-      !origin || // Direct navigation to admin panel
-      origin.includes('replit.dev') ||
-      (referer && referer.includes('/admin'))
-    );
+    console.log('[DEBUG] ALL SOCKET CONNECTION - Query params:', JSON.stringify(query));
+    const isAdminConnection = query.isAdmin === 'true';
     
     if (isAdminConnection) {
       console.log('[DEBUG] *** ADMIN PANEL CONNECTION *** socket:', socket.id);
