@@ -6,6 +6,7 @@ import { randomUUID } from "crypto";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
+import session from "express-session";
 
 // Configure multer for file uploads
 const upload = multer({
@@ -30,6 +31,61 @@ const upload = multer({
 export async function registerRoutes(app: Express): Promise<Server> {
   const httpServer = createServer(app);
   
+  // Configure session middleware
+  app.use(session({
+    secret: process.env.ADMIN_PASSWORD || 'fallback-secret',
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+      secure: false, // Set to true in production with HTTPS
+      maxAge: 24 * 60 * 60 * 1000 // 24 hours
+    }
+  }));
+
+  // Admin authentication middleware
+  const requireAdminAuth = (req: any, res: any, next: any) => {
+    if (req.session && req.session.isAdmin) {
+      return next();
+    }
+    return res.status(401).json({ error: 'Unauthorized' });
+  };
+
+  // Admin login endpoint
+  app.post('/api/admin/auth', (req: any, res: any) => {
+    const { password } = req.body;
+    
+    if (password === process.env.ADMIN_PASSWORD) {
+      req.session.isAdmin = true;
+      res.json({ success: true });
+    } else {
+      res.status(401).json({ error: 'Invalid password' });
+    }
+  });
+
+  // Admin logout endpoint
+  app.post('/api/admin/logout', (req: any, res: any) => {
+    req.session.destroy((err: any) => {
+      if (err) {
+        return res.status(500).json({ error: 'Could not log out' });
+      }
+      res.json({ success: true });
+    });
+  });
+
+  // Check admin session endpoint
+  app.get('/api/admin/check', (req: any, res: any) => {
+    if (req.session && req.session.isAdmin) {
+      res.json({ isAuthenticated: true });
+    } else {
+      res.json({ isAuthenticated: false });
+    }
+  });
+
+  // Protect admin route
+  app.get('/admin', requireAdminAuth, (req: any, res: any) => {
+    res.sendFile(path.join(process.cwd(), 'dist', 'index.html'));
+  });
+  
   // Socket.IO server setup
   const io = new SocketIOServer(httpServer, {
     cors: {
@@ -39,6 +95,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       credentials: true
     },
     path: "/socket.io"
+  });
+
+  // Add session support to Socket.IO
+  io.engine.on("initial_headers", (headers: any, request: any) => {
+    headers["Access-Control-Allow-Credentials"] = true;
   });
 
   // Store admin socket reference
@@ -142,8 +203,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
     });
 
-    // Admin joins
-    socket.on('joinAdmin', async () => {
+    // Admin joins (with session check)
+    socket.on('joinAdmin', async (data) => {
+      // Check if socket request has valid admin session
+      const request = socket.request as any;
+      if (!request.session || !request.session.isAdmin) {
+        socket.emit('adminAuthRequired');
+        return;
+      }
+      
       adminSocket = socket;
       const users = await storage.getAllUsers();
       const groups = await storage.getAllGroups();

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { io, Socket } from "socket.io-client";
 import { useToast } from "@/hooks/use-toast";
+import AdminLogin from "./admin-login";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -66,17 +67,44 @@ export default function AdminPanel() {
   const [groupName, setGroupName] = useState("");
   const [selectedMembers, setSelectedMembers] = useState<string[]>([]);
   const [unreadMessages, setUnreadMessages] = useState<Record<string, number>>({});
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
   
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const selectedUserRef = useRef<User | null>(null);
   const { toast } = useToast();
 
+  // Check admin authentication on mount
   useEffect(() => {
+    const checkAuth = async () => {
+      try {
+        const response = await fetch('/api/admin/check');
+        const data = await response.json();
+        setIsAuthenticated(data.isAuthenticated);
+      } catch (error) {
+        setIsAuthenticated(false);
+      }
+    };
+    
+    checkAuth();
+  }, []);
+
+  useEffect(() => {
+    if (isAuthenticated === false) return;
+    
     const socketConnection = io({
       path: "/socket.io"
     });
 
     socketConnection.emit('joinAdmin');
+    
+    socketConnection.on('adminAuthRequired', () => {
+      setIsAuthenticated(false);
+      toast({
+        title: "Oturum Süresi Doldu",
+        description: "Lütfen tekrar giriş yapın.",
+        variant: "destructive",
+      });
+    });
 
     socketConnection.on('connectedUsers', (users: User[]) => {
       setConnectedUsers(users);
@@ -130,7 +158,49 @@ export default function AdminPanel() {
     return () => {
       socketConnection.disconnect();
     };
-  }, [toast]);
+  }, [toast, isAuthenticated]);
+  
+  const handleLogin = () => {
+    setIsAuthenticated(true);
+  };
+  
+  const handleLogout = async () => {
+    try {
+      await fetch('/api/admin/logout', { method: 'POST' });
+      setIsAuthenticated(false);
+      if (socket) {
+        socket.disconnect();
+        setSocket(null);
+      }
+      toast({
+        title: "Çıkış Yapıldı",
+        description: "Güvenli bir şekilde çıkış yaptınız.",
+      });
+    } catch (error) {
+      toast({
+        title: "Hata",
+        description: "Çıkış yapılırken bir hata oluştu.",
+        variant: "destructive",
+      });
+    }
+  };
+  
+  // Show login page if not authenticated
+  if (isAuthenticated === false) {
+    return <AdminLogin onLogin={handleLogin} />;
+  }
+  
+  // Show loading while checking authentication
+  if (isAuthenticated === null) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
+          <p className="mt-2 text-muted-foreground">Yükleniyor...</p>
+        </div>
+      </div>
+    );
+  }
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -282,9 +352,21 @@ export default function AdminPanel() {
       {/* Sidebar */}
       <div className="w-80 bg-card border-r border-border flex flex-col">
         {/* Header */}
-        <div className="p-6 border-b border-border">
-          <h1 className="text-xl font-semibold">Chat Admin Panel</h1>
-          <p className="text-sm text-muted-foreground mt-1">Gerçek zamanlı sohbet yönetimi</p>
+        <div className="p-6 border-b border-border flex items-center justify-between">
+          <div>
+            <h1 className="text-xl font-semibold">Chat Admin Panel</h1>
+            <p className="text-sm text-muted-foreground mt-1">Gerçek zamanlı sohbet yönetimi</p>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleLogout}
+            data-testid="button-admin-logout"
+            className="flex items-center space-x-2"
+          >
+            <X className="w-4 h-4" />
+            <span>Çıkış</span>
+          </Button>
         </div>
         
         {/* Navigation Tabs */}
