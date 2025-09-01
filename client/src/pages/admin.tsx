@@ -261,6 +261,112 @@ export default function AdminPanel() {
     setNewMessage("");
   };
 
+  // Handle image upload
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !socket || !selectedUser) return;
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    try {
+      const response = await fetch('/api/upload', {
+        method: 'POST',
+        body: formData
+      });
+      
+      if (response.ok) {
+        const data = await response.json();
+        
+        socket.emit('adminMessage', {
+          receiverId: selectedUser.id,
+          content: data.url,
+          type: 'image'
+        });
+        
+        // Add message to local state
+        const message: Message = {
+          id: Date.now().toString(),
+          receiverId: selectedUser.id,
+          content: data.url,
+          messageType: 'image',
+          timestamp: new Date(),
+          isFromAdmin: true
+        };
+        
+        setMessages(prev => [...prev, message]);
+        scrollToBottom();
+        
+        toast({
+          title: "Resim gönderildi",
+          description: "Resim başarıyla yüklendi ve gönderildi.",
+        });
+      } else {
+        throw new Error('Upload failed');
+      }
+    } catch (error) {
+      console.error('Image upload error:', error);
+      toast({
+        title: "Hata",
+        description: "Resim yüklenirken bir hata oluştu.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  // Handle audio upload
+  const handleAudioUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !socket || !selectedUser) return;
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    try {
+      const response = await fetch('/api/upload', {
+        method: 'POST',
+        body: formData
+      });
+      
+      if (response.ok) {
+        const data = await response.json();
+        
+        socket.emit('adminMessage', {
+          receiverId: selectedUser.id,
+          content: data.url,
+          type: 'audio'
+        });
+        
+        // Add message to local state
+        const message: Message = {
+          id: Date.now().toString(),
+          receiverId: selectedUser.id,
+          content: data.url,
+          messageType: 'audio',
+          timestamp: new Date(),
+          isFromAdmin: true
+        };
+        
+        setMessages(prev => [...prev, message]);
+        scrollToBottom();
+        
+        toast({
+          title: "Ses dosyası gönderildi",
+          description: "Ses dosyası başarıyla yüklendi ve gönderildi.",
+        });
+      } else {
+        throw new Error('Upload failed');
+      }
+    } catch (error) {
+      console.error('Audio upload error:', error);
+      toast({
+        title: "Hata",
+        description: "Ses dosyası yüklenirken bir hata oluştu.",
+        variant: "destructive",
+      });
+    }
+  };
+
   const handleStartChat = () => {
     if (!socket || !selectedUser) return;
     
@@ -650,7 +756,21 @@ export default function AdminPanel() {
                           : 'bg-secondary text-secondary-foreground'
                       }`}
                     >
-                      <p className="text-sm">{message.content}</p>
+                      {message.messageType === 'image' ? (
+                        <img 
+                          src={message.content} 
+                          alt="Paylaşılan resim" 
+                          className="max-w-full rounded-md"
+                          style={{ maxWidth: '200px', maxHeight: '200px' }}
+                        />
+                      ) : message.messageType === 'audio' ? (
+                        <audio controls className="max-w-full">
+                          <source src={message.content} type="audio/mpeg" />
+                          Tarayıcınız ses dosyalarını desteklemiyor.
+                        </audio>
+                      ) : (
+                        <p className="text-sm">{message.content}</p>
+                      )}
                       <div className={`text-xs mt-1 ${message.isFromAdmin ? 'text-primary-foreground/70' : 'text-muted-foreground'}`}>
                         {new Date(message.timestamp).toLocaleTimeString('tr-TR', { 
                           hour: '2-digit', 
@@ -668,12 +788,40 @@ export default function AdminPanel() {
             <div className="bg-card border-t border-border p-4">
               <div className="flex items-end space-x-2">
                 <div className="flex space-x-1">
-                  <Button variant="ghost" size="sm" title="Resim Yükle" data-testid="button-upload-image">
+                  <Button 
+                    variant="ghost" 
+                    size="sm" 
+                    title="Resim Yükle" 
+                    data-testid="button-upload-image"
+                    onClick={() => document.getElementById('admin-image-input')?.click()}
+                  >
                     <Image className="w-4 h-4" />
                   </Button>
-                  <Button variant="ghost" size="sm" title="Ses Dosyası" data-testid="button-upload-audio">
+                  <Button 
+                    variant="ghost" 
+                    size="sm" 
+                    title="Ses Dosyası" 
+                    data-testid="button-upload-audio"
+                    onClick={() => document.getElementById('admin-audio-input')?.click()}
+                  >
                     <Mic className="w-4 h-4" />
                   </Button>
+                  
+                  {/* Hidden file inputs */}
+                  <input
+                    id="admin-image-input"
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handleImageUpload}
+                  />
+                  <input
+                    id="admin-audio-input"
+                    type="file"
+                    accept="audio/*"
+                    className="hidden"
+                    onChange={handleAudioUpload}
+                  />
                   <Button variant="ghost" size="sm" title="Emoji" data-testid="button-emoji">
                     <Smile className="w-4 h-4" />
                   </Button>

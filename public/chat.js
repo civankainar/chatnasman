@@ -209,6 +209,23 @@
                     transform: scale(1.05);
                     box-shadow: 0 4px 12px rgba(0,0,0,0.15);
                 }
+                .file-btn {
+                    background: rgba(0,0,0,0.05);
+                    border: none;
+                    padding: 8px;
+                    border-radius: 8px;
+                    cursor: pointer;
+                    transition: all 0.2s;
+                    color: hsl(0, 0%, 60%);
+                    margin-right: 8px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                }
+                .file-btn:hover {
+                    background: rgba(0,0,0,0.1);
+                    transform: translateY(-1px);
+                }
                 .send-button:active {
                     transform: scale(0.95);
                 }
@@ -308,6 +325,22 @@
                     <!-- Widget Input -->
                     <div style="padding: 16px; background: white; border-top: 1px solid hsl(0, 0%, 90%); border-radius: 0 0 16px 16px;">
                         <div class="input-container">
+                            <!-- File Upload Buttons -->
+                            <button id="widget-image-btn" class="file-btn" title="Resim Gönder">
+                                <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24">
+                                    <path d="m14.25 9.59-4.5 4.5-2.12-2.13a.75.75 0 0 0-1.06 1.06l2.65 2.65a.75.75 0 0 0 1.06 0l5.03-5.03a.75.75 0 0 0-1.06-1.06z"/>
+                                    <path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM8.25 15.75l4.5-4.5L15.75 14l-4.5 4.5-2.5-2.5z"/>
+                                </svg>
+                            </button>
+                            <button id="widget-audio-btn" class="file-btn" title="Ses Dosyası Gönder">
+                                <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24">
+                                    <path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/>
+                                    <path d="M19 10v1a7 7 0 0 1-14 0v-1"/>
+                                    <path d="M12 18v4"/>
+                                    <path d="M8 22h8"/>
+                                </svg>
+                            </button>
+                            
                             <input
                                 id="widget-message-input"
                                 type="text"
@@ -322,6 +355,10 @@
                                 </svg>
                             </button>
                         </div>
+                        
+                        <!-- Hidden file inputs -->
+                        <input id="widget-image-input" type="file" accept="image/*" style="display: none;" />
+                        <input id="widget-audio-input" type="file" accept="audio/*" style="display: none;" />
                     </div>
                 </div>
             </div>
@@ -531,9 +568,19 @@
         
         const bubbleClass = isFromUser ? 'message-bubble message-user' : 'message-bubble message-admin';
         
+        let contentHTML = '';
+        
+        if (message.type === 'image' || message.messageType === 'image') {
+            contentHTML = `<img src="${escapeHtml(message.content)}" alt="Paylaşılan resim" style="max-width: 200px; max-height: 200px; border-radius: 8px; display: block;" />`;
+        } else if (message.type === 'audio' || message.messageType === 'audio') {
+            contentHTML = `<audio controls style="max-width: 200px;"><source src="${escapeHtml(message.content)}" type="audio/mpeg" />Tarayıcınız ses dosyalarını desteklemiyor.</audio>`;
+        } else {
+            contentHTML = `<p style="font-size: 14px; margin: 0; line-height: 1.4;">${escapeHtml(message.content)}</p>`;
+        }
+        
         messageDiv.innerHTML = `
             <div class="${bubbleClass}">
-                <p style="font-size: 14px; margin: 0; line-height: 1.4;">${escapeHtml(message.content)}</p>
+                ${contentHTML}
                 <div style="font-size: 11px; margin-top: 6px; opacity: 0.7; text-align: ${isFromUser ? 'right' : 'left'};">
                     ${new Date(message.timestamp).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}
                 </div>
@@ -613,6 +660,45 @@
         }
     }
 
+    // File upload handler
+    async function handleFileUpload(event) {
+        const file = event.target.files?.[0];
+        if (!file || !socket) return;
+
+        const formData = new FormData();
+        formData.append('file', file);
+
+        try {
+            const response = await fetch('/api/upload', {
+                method: 'POST',
+                body: formData
+            });
+            
+            if (response.ok) {
+                const data = await response.json();
+                
+                // Determine message type based on file type
+                const messageType = file.type.startsWith('image/') ? 'image' : 'audio';
+                
+                // Send file message via socket
+                socket.emit('message', {
+                    content: data.url,
+                    type: messageType,
+                    timestamp: new Date()
+                });
+                
+                // Clear file input
+                event.target.value = '';
+            } else {
+                console.error('File upload failed');
+                showNotification('Dosya yüklenirken hata oluştu', 'error');
+            }
+        } catch (error) {
+            console.error('File upload error:', error);
+            showNotification('Dosya yüklenirken hata oluştu', 'error');
+        }
+    }
+
     // Send message
     function sendMessage(content) {
         if (!socket || !isConnected || !content.trim()) {
@@ -649,7 +735,17 @@
         if (chatBubble) {
             chatBubble.addEventListener('click', () => {
                 console.log('Chat bubble clicked');
+                
+                // Add click animation to bubble without moving it
+                chatBubble.style.transform = 'scale(0.95)';
+                setTimeout(() => {
+                    chatBubble.style.transform = 'scale(1)';
+                }, 150);
+                
                 const chatWindow = document.getElementById('chat-window');
+                const infoBubble = document.getElementById('info-bubble');
+                const infoModal = document.getElementById('info-modal');
+                
                 if (chatWindow) {
                     const isVisible = chatWindow.style.display !== 'none';
                     if (isVisible) {
@@ -657,6 +753,10 @@
                         chatWindow.classList.remove('show');
                         setTimeout(() => {
                             chatWindow.style.display = 'none';
+                            // Show info bubble again when chat is closed
+                            if (infoBubble) {
+                                infoBubble.style.display = 'block';
+                            }
                         }, 300);
                     } else {
                         // Open animation
@@ -664,6 +764,15 @@
                         setTimeout(() => {
                             chatWindow.classList.add('show');
                         }, 10);
+                        
+                        // Hide info bubble and modal when chat opens
+                        if (infoBubble) {
+                            infoBubble.style.display = 'none';
+                        }
+                        if (infoModal) {
+                            infoModal.style.display = 'none';
+                        }
+                        
                         unreadCount = 0;
                         updateUnreadBadge();
                         scrollToBottom();
@@ -705,6 +814,28 @@
             messageInput.addEventListener('input', () => {
                 handleTyping();
             });
+        }
+
+        // File upload event listeners
+        const imageBtn = document.getElementById('widget-image-btn');
+        const audioBtn = document.getElementById('widget-audio-btn');
+        const imageInput = document.getElementById('widget-image-input');
+        const audioInput = document.getElementById('widget-audio-input');
+
+        if (imageBtn && imageInput) {
+            imageBtn.addEventListener('click', () => {
+                imageInput.click();
+            });
+            
+            imageInput.addEventListener('change', handleFileUpload);
+        }
+
+        if (audioBtn && audioInput) {
+            audioBtn.addEventListener('click', () => {
+                audioInput.click();
+            });
+            
+            audioInput.addEventListener('change', handleFileUpload);
         }
 
         const sendBtn = document.getElementById('widget-send');
