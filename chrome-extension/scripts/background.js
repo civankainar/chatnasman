@@ -28,8 +28,8 @@ function connectToServer() {
 
   extensionId = extensionId || generateExtensionId();
   
-  // Connect via Socket.IO WebSocket endpoint
-  const wsUrl = serverUrl + '/socket.io/?EIO=4&transport=websocket';
+  // Connect via Socket.IO WebSocket endpoint with extension flag
+  const wsUrl = serverUrl + '/socket.io/?EIO=4&transport=websocket&isExtension=true';
   console.log('Connecting to:', wsUrl);
   
   socket = new WebSocket(wsUrl);

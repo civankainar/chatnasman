@@ -176,16 +176,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
     
     // Check if this is a Chrome extension connection
-    // Extensions connect via WebSocket transport and may not have referer
-    const isExtension = socket.handshake.query.transport === 'websocket' && 
-                       (!referer || referer === 'undefined') &&
-                       userAgent.includes('Chrome');
+    // Extensions have specific characteristics in their connection
+    const isExtension = socket.handshake.query.isExtension === 'true' || 
+                       (socket.handshake.query.transport === 'websocket' && 
+                        !referer && 
+                        !origin);
                        
     if (isExtension) {
       console.log('[DEBUG] Chrome Extension connection detected, waiting for registration');
       
       // Mark as extension connection
-      socket.isExtension = true;
+      (socket as any).isExtension = true;
       
       // Handle extension registration
       socket.on('extension_register', (data) => {
