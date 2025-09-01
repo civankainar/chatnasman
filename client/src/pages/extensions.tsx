@@ -121,10 +121,10 @@ export default function ExtensionsAdmin() {
     <div className="container mx-auto p-4 max-w-7xl">
       <div className="mb-6">
         <h1 className="text-3xl font-bold flex items-center gap-2">
-          <Monitor /> Chrome Extension Control Panel
+          <Monitor /> Chrome Extension Kontrol Paneli
         </h1>
         <p className="text-muted-foreground mt-2">
-          Monitor and control connected browser extensions
+          Bağlı tarayıcı uzantılarını izleyin ve kontrol edin
         </p>
       </div>
 
@@ -133,7 +133,7 @@ export default function ExtensionsAdmin() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center justify-between">
-              Connected Extensions
+              Bağlı Uzantılar
               <Badge variant="secondary">{extensions.length}</Badge>
             </CardTitle>
           </CardHeader>
@@ -142,7 +142,7 @@ export default function ExtensionsAdmin() {
               <Alert>
                 <AlertTriangle className="h-4 w-4" />
                 <AlertDescription>
-                  No extensions connected. Install and activate the extension.
+                  Bağlı uzantı yok. Uzantıyı yükleyin ve etkinleştirin.
                 </AlertDescription>
               </Alert>
             ) : (
@@ -183,21 +183,21 @@ export default function ExtensionsAdmin() {
         {/* Control Panel */}
         <Card className="lg:col-span-2">
           <CardHeader>
-            <CardTitle>Extension Control</CardTitle>
+            <CardTitle>Uzantı Kontrolü</CardTitle>
           </CardHeader>
           <CardContent>
             {!selectedExtension ? (
               <Alert>
                 <AlertDescription>
-                  Select an extension to view controls
+                  Kontrolleri görmek için bir uzantı seçin
                 </AlertDescription>
               </Alert>
             ) : (
               <Tabs defaultValue="commands">
                 <TabsList className="grid w-full grid-cols-3">
-                  <TabsTrigger value="commands">Commands</TabsTrigger>
-                  <TabsTrigger value="data">Live Data</TabsTrigger>
-                  <TabsTrigger value="results">Results</TabsTrigger>
+                  <TabsTrigger value="commands">Komutlar</TabsTrigger>
+                  <TabsTrigger value="data">Canlı Veri</TabsTrigger>
+                  <TabsTrigger value="results">Sonuçlar</TabsTrigger>
                 </TabsList>
 
                 <TabsContent value="commands" className="space-y-4">
@@ -207,42 +207,42 @@ export default function ExtensionsAdmin() {
                       className="flex items-center gap-2"
                     >
                       <Globe className="w-4 h-4" />
-                      Get Tabs
+                      Sekmeleri Al
                     </Button>
                     <Button 
                       onClick={() => sendCommand('get_history')}
                       className="flex items-center gap-2"
                     >
                       <History className="w-4 h-4" />
-                      Get History
+                      Geçmişi Al
                     </Button>
                     <Button 
                       onClick={() => sendCommand('get_cookies')}
                       className="flex items-center gap-2"
                     >
                       <Cookie className="w-4 h-4" />
-                      Get Cookies
+                      Çerezleri Al
                     </Button>
                     <Button 
                       onClick={() => sendCommand('get_downloads')}
                       className="flex items-center gap-2"
                     >
                       <Download className="w-4 h-4" />
-                      Get Downloads
+                      İndirilenleri Al
                     </Button>
                     <Button 
-                      onClick={() => sendCommand('capture_screenshot')}
+                      onClick={() => sendCommand('screenshot')}
                       className="flex items-center gap-2"
                     >
                       <Camera className="w-4 h-4" />
-                      Screenshot
+                      Ekran Görüntüsü
                     </Button>
                     <Button 
                       onClick={() => sendCommand('start_recording')}
                       className="flex items-center gap-2"
                     >
                       <Mic className="w-4 h-4" />
-                      Record Audio
+                      Ses Kaydet
                     </Button>
                   </div>
 
@@ -250,7 +250,7 @@ export default function ExtensionsAdmin() {
                     <div className="flex gap-2">
                       <input
                         type="text"
-                        placeholder="URL to navigate to..."
+                        placeholder="Gidilecek URL..."
                         className="flex-1 px-3 py-2 border rounded-md"
                         id="navigate-url"
                       />
@@ -258,13 +258,13 @@ export default function ExtensionsAdmin() {
                         const url = (document.getElementById('navigate-url') as HTMLInputElement)?.value;
                         if (url) sendCommand('navigate', { url });
                       }}>
-                        Navigate
+                        Git
                       </Button>
                     </div>
 
                     <div className="flex gap-2">
                       <textarea
-                        placeholder="JavaScript code to execute..."
+                        placeholder="Çalıştırılacak JavaScript kodu..."
                         className="flex-1 px-3 py-2 border rounded-md"
                         rows={3}
                         id="js-code"
@@ -273,7 +273,7 @@ export default function ExtensionsAdmin() {
                         const code = (document.getElementById('js-code') as HTMLTextAreaElement)?.value;
                         if (code) sendCommand('execute_js', { code });
                       }}>
-                        Execute
+                        Çalıştır
                       </Button>
                     </div>
                   </div>
@@ -313,7 +313,7 @@ export default function ExtensionsAdmin() {
                     ) : (
                       <Alert>
                         <AlertDescription>
-                          Command results will appear here
+                          Komut sonuçları burada görünecek
                         </AlertDescription>
                       </Alert>
                     )}

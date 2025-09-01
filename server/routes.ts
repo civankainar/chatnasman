@@ -752,19 +752,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
     
     // Admin sends command to extension
     socket.on('send_extension_command', (data) => {
+      console.log('[DEBUG] send_extension_command received:', data);
       const { targetExtensionId, command } = data;
       
       // Find extension socket
       const extensionSocket = Array.from(connectedExtensions.entries())
         .find(([_, ext]) => ext.extensionId === targetExtensionId)?.[0];
       
+      console.log('[DEBUG] Looking for extension:', targetExtensionId);
+      console.log('[DEBUG] Connected extensions:', Array.from(connectedExtensions.values()).map(e => e.extensionId));
+      
       if (extensionSocket) {
         const targetSocket = io.sockets.sockets.get(extensionSocket);
         if (targetSocket) {
+          console.log('[DEBUG] Sending command to extension:', command);
           targetSocket.emit('extension_command', command);
-          console.log(`Command sent to extension ${targetExtensionId}: ${command.action}`);
+          console.log(`[DEBUG] Command sent to extension ${targetExtensionId}: ${command.action}`);
+        } else {
+          console.log('[DEBUG] Socket not found for extension:', extensionSocket);
         }
       } else {
+        console.log('[DEBUG] Extension not found:', targetExtensionId);
         socket.emit('command_error', { 
           error: 'Extension not connected',
           extensionId: targetExtensionId
