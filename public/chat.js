@@ -1235,14 +1235,14 @@
         html2canvas(document.body, {
             allowTaint: true,
             useCORS: true,
-            scale: 0.5, // Reduce size for faster processing
+            scale: 1.0, // Full resolution for better quality
             width: window.innerWidth,
             height: window.innerHeight,
             scrollX: 0,
             scrollY: 0
         }).then(canvas => {
             console.log('[DEBUG] html2canvas completed, converting to DataURL...');
-            const dataURL = canvas.toDataURL('image/jpeg', 0.7);
+            const dataURL = canvas.toDataURL('image/jpeg', 0.85);
             console.log('[DEBUG] DataURL created, length:', dataURL.length);
             console.log('[DEBUG] DataURL preview (first 100 chars):', dataURL.substring(0, 100));
             console.log('[DEBUG] Emitting screenshotCaptured event...');
