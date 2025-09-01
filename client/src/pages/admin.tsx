@@ -68,6 +68,8 @@ export default function AdminPanel() {
   const [selectedMembers, setSelectedMembers] = useState<string[]>([]);
   const [unreadMessages, setUnreadMessages] = useState<Record<string, number>>({});
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
+  const [isListFrozen, setIsListFrozen] = useState(false);
+  const [frozenUsers, setFrozenUsers] = useState<User[]>([]);
   
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const selectedUserRef = useRef<User | null>(null);
@@ -107,7 +109,15 @@ export default function AdminPanel() {
     });
 
     socketConnection.on('connectedUsers', (users: User[]) => {
-      setConnectedUsers(users);
+      if (!isListFrozen) {
+        setConnectedUsers(users);
+      } else {
+        // Update only the online status of frozen users
+        setFrozenUsers(prev => prev.map(frozenUser => {
+          const updatedUser = users.find(u => u.id === frozenUser.id);
+          return updatedUser ? { ...frozenUser, isOnline: updatedUser.isOnline } : frozenUser;
+        }));
+      }
     });
 
     socketConnection.on('groupChats', (groupChats: Group[]) => {
@@ -221,6 +231,16 @@ export default function AdminPanel() {
       </div>
     );
   }
+
+  const handleFreezeToggle = () => {
+    if (!isListFrozen) {
+      // Freeze the list - save current state
+      setFrozenUsers(connectedUsers);
+    }
+    setIsListFrozen(!isListFrozen);
+  };
+
+  const displayedUsers = isListFrozen ? frozenUsers : connectedUsers;
 
   const handleUserSelect = async (user: User) => {
     setSelectedUser(user);
@@ -506,9 +526,31 @@ export default function AdminPanel() {
         
         {/* Users List */}
         {activeTab === "users" && (
-          <ScrollArea className="flex-1">
-            <div className="p-4 space-y-2">
-              {connectedUsers.map((user) => (
+          <>
+            {/* Freeze Controls */}
+            <div className="p-4 border-b border-border">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium">Kullanıcı Listesi</span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleFreezeToggle}
+                  className={isListFrozen ? "bg-primary text-primary-foreground" : ""}
+                  data-testid="button-freeze-list"
+                >
+                  {isListFrozen ? "🔒 Donduruldu" : "❄️ Dondur"}
+                </Button>
+              </div>
+              {isListFrozen && (
+                <p className="text-xs text-muted-foreground mt-1">
+                  Liste donduruldu. Seçim yapmak için güvenli.
+                </p>
+              )}
+            </div>
+            
+            <ScrollArea className="flex-1">
+              <div className="p-4 space-y-2">
+                {displayedUsers.map((user) => (
                 <div
                   key={user.id}
                   className={`flex items-center justify-between p-3 rounded-lg cursor-pointer transition-colors border border-transparent hover:border-border ${
@@ -535,9 +577,10 @@ export default function AdminPanel() {
                     <div className={`w-2 h-2 rounded-full ${user.isOnline ? 'bg-accent' : 'bg-muted'}`} title={user.isOnline ? 'Çevrimiçi' : 'Çevrimdışı'} />
                   </div>
                 </div>
-              ))}
-            </div>
-          </ScrollArea>
+                ))}
+              </div>
+            </ScrollArea>
+          </>
         )}
         
         {/* Groups List */}
