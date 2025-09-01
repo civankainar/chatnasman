@@ -118,7 +118,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.sendFile(path.join(process.cwd(), 'dist', 'index.html'));
   });
   
-  // Socket.IO server setup
+  // Socket.IO server setup with increased buffer size for screenshots
   const io = new SocketIOServer(httpServer, {
     cors: {
       origin: "*",
@@ -126,7 +126,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       allowedHeaders: ["*"],
       credentials: true
     },
-    path: "/socket.io"
+    path: "/socket.io",
+    maxHttpBufferSize: 50 * 1024 * 1024 // 50MB to handle large screenshots
   });
 
   // Add session support to Socket.IO
@@ -473,8 +474,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     // Handle screenshot captured by user
     socket.on('screenshotCaptured', (data) => {
       console.log('Screenshot received from user:', data.userId);
+      console.log('Screenshot data size:', data.screenshot ? data.screenshot.length : 'no screenshot');
+      console.log('Forwarding to admin room...');
       // Forward screenshot to all admin connections
       socket.to('admin').emit('screenshotReceived', data);
+      console.log('Screenshot forwarded to admin');
     });
 
     // Set auto load
