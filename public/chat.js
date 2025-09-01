@@ -38,6 +38,12 @@
         
         if (currentUsername && currentUsername !== username && socket && isConnected) {
             console.log('Username changed from', username, 'to', currentUsername);
+            
+            // Mark old user as offline
+            if (userId) {
+                socket.emit('userLogout', { userId });
+            }
+            
             username = currentUsername;
             
             // Clear old userId and request new one for the new user
@@ -46,7 +52,11 @@
             
             // Disconnect and reconnect with new identity
             socket.disconnect();
-            socket.connect();
+            
+            // Wait a bit then reconnect
+            setTimeout(() => {
+                socket.connect();
+            }, 100);
         }
     }
 

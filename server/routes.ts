@@ -69,7 +69,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (userId) {
         user = await storage.getUser(userId);
         if (user) {
-          await storage.updateUser(userId, { socketId: socket.id, isOnline: true });
+          // Check if username has changed and update it
+          if (username && username !== user.username) {
+            await storage.updateUser(userId, { 
+              username: username,
+              socketId: socket.id, 
+              isOnline: true 
+            });
+            user.username = username; // Update local copy
+            console.log(`Username updated: ${user.username} (${user.id})`);
+          } else {
+            await storage.updateUser(userId, { socketId: socket.id, isOnline: true });
+          }
         }
       }
       
@@ -93,6 +104,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       io.emit('connectedUsers', users.filter(u => u.isOnline));
       
       console.log(`User joined: ${user.username} (${user.id})`);
+    });
+
+    // Handle user logout (when switching accounts)
+    socket.on('userLogout', async (data) => {
+      const { userId } = data;
+      if (userId) {
+        await storage.updateUser(userId, { isOnline: false, socketId: null });
+        console.log(`User logged out: ${userId}`);
+        
+        // Update admin with new user list
+        const users = await storage.getAllUsers();
+        io.emit('connectedUsers', users.filter(u => u.isOnline));
+      }
     });
 
     // Update user info (when username changes)
