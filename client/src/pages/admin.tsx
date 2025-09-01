@@ -719,7 +719,14 @@ export default function AdminPanel() {
                       <div className="text-xs text-muted-foreground">ID: {user.id.slice(0, 8)}...</div>
                       {user.url && (
                         <div className="text-xs text-muted-foreground truncate max-w-32" title={user.url}>
-                          📍 {new URL(user.url).hostname || user.url}
+                          📍 {(() => {
+                            try {
+                              return new URL(user.url).hostname;
+                            } catch {
+                              // If URL is invalid, just show the raw URL or a cleaned version
+                              return user.url.includes('://') ? user.url.split('://')[1]?.split('/')[0] || user.url : user.url;
+                            }
+                          })()}
                         </div>
                       )}
                     </div>
