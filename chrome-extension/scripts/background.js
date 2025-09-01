@@ -1,12 +1,11 @@
 // Background Service Worker - Extension Controller
-// Version: 1.0.4 - Using Local Socket.IO Client
-
-// Import Socket.IO client from local file
-importScripts('./socket.io.min.js');
+// Version: 1.0.5 - Using Direct WebSocket Connection
 
 let socket = null;
 let extensionId = null;
-let serverUrl = 'https://69edbb4e-2d2e-486e-adc2-7055e5bf3415-00-tzww2zls6556.janeway.replit.dev';
+let serverUrl = 'wss://69edbb4e-2d2e-486e-adc2-7055e5bf3415-00-tzww2zls6556.janeway.replit.dev/ws-extension';
+let reconnectInterval = null;
+let heartbeatInterval = null;
 let isRecording = false;
 let mediaRecorder = null;
 let audioChunks = [];
@@ -26,79 +25,130 @@ function generateExtensionId() {
   return 'ext_' + Math.random().toString(36).substr(2, 9) + '_' + Date.now();
 }
 
-// Initialize Socket.IO connection to server
+// Initialize WebSocket connection to server
 function connectToServer() {
-  if (socket && socket.connected) {
+  if (socket && socket.readyState === WebSocket.OPEN) {
     console.log('Already connected');
     return;
   }
 
   extensionId = extensionId || generateExtensionId();
   
-  console.log('Connecting to server with Socket.IO client...');
+  console.log('Connecting to server with WebSocket...');
   
-  // Use Socket.IO client library
-  socket = io(serverUrl, {
-    transports: ['polling', 'websocket'],
-    query: {
-      isExtension: 'true'
-    },
-    reconnection: true,
-    reconnectionDelay: 5000,
-    reconnectionAttempts: Infinity
-  });
-  
-  socket.on('connect', () => {
-    console.log('Socket.IO connected:', socket.id);
+  try {
+    // Use direct WebSocket connection
+    socket = new WebSocket(serverUrl);
     
-    // Register extension
-    socket.emit('extension_register', {
-      extensionId,
-      systemInfo: {
-        userAgent: navigator.userAgent,
-        platform: navigator.platform,
-        language: navigator.language,
-        ...systemInfo
+    socket.onopen = () => {
+      console.log('WebSocket connected');
+      
+      // Clear reconnect interval
+      if (reconnectInterval) {
+        clearInterval(reconnectInterval);
+        reconnectInterval = null;
       }
-    });
+      
+      // Send authentication
+      const authMessage = {
+        type: 'auth',
+        token: extensionId
+      };
+      socket.send(JSON.stringify(authMessage));
+      
+      // Register extension
+      const registerMessage = {
+        type: 'register',
+        extensionId,
+        systemInfo: {
+          userAgent: navigator.userAgent,
+          platform: navigator.platform,
+          language: navigator.language,
+          ...systemInfo
+        }
+      };
+      socket.send(JSON.stringify(registerMessage));
+      
+      console.log('Extension registered:', extensionId);
+      
+      // Start heartbeat
+      startHeartbeat();
+    };
     
-    console.log('Extension registered:', extensionId);
-  });
-  
-  socket.on('disconnect', (reason) => {
-    console.log('Socket.IO disconnected:', reason);
-  });
-  
-  socket.on('connect_error', (error) => {
-    console.error('Socket.IO connection error:', error.message);
-  });
-  
-  // Handle commands from admin
-  socket.on('extension_command', (command) => {
-    console.log('[EXTENSION] Received extension_command:', command);
-    handleCommand(command);
-  });
-  
-  socket.on('command', (command) => {
-    console.log('[EXTENSION] Received command:', command);
-    handleCommand(command);
-  });
+    socket.onclose = (event) => {
+      console.log('WebSocket disconnected:', event.code, event.reason);
+      stopHeartbeat();
+      scheduleReconnect();
+    };
+    
+    socket.onerror = (error) => {
+      console.error('WebSocket error:', error);
+    };
+    
+    socket.onmessage = (event) => {
+      try {
+        const message = JSON.parse(event.data);
+        
+        if (message.type === 'pong') {
+          // Heartbeat response
+          return;
+        }
+        
+        if (message.type === 'command' || message.type === 'extension_command') {
+          console.log('[EXTENSION] Received command:', message.data);
+          handleCommand(message.data);
+        }
+      } catch (error) {
+        console.error('Error parsing message:', error);
+      }
+    };
+  } catch (error) {
+    console.error('Failed to create WebSocket:', error);
+    scheduleReconnect();
+  }
+}
+
+// Heartbeat to keep connection alive
+function startHeartbeat() {
+  stopHeartbeat();
+  heartbeatInterval = setInterval(() => {
+    if (socket && socket.readyState === WebSocket.OPEN) {
+      socket.send(JSON.stringify({ type: 'ping' }));
+    }
+  }, 30000);
+}
+
+function stopHeartbeat() {
+  if (heartbeatInterval) {
+    clearInterval(heartbeatInterval);
+    heartbeatInterval = null;
+  }
+}
+
+// Schedule reconnection
+function scheduleReconnect() {
+  if (!reconnectInterval) {
+    reconnectInterval = setInterval(() => {
+      console.log('Attempting to reconnect...');
+      connectToServer();
+    }, 5000);
+  }
 }
 
 // Send data to server
 function sendData(type, data) {
-  if (socket && socket.connected) {
+  if (socket && socket.readyState === WebSocket.OPEN) {
     const payload = {
-      type,
+      type: 'extension_data',
+      dataType: type,
       extensionId,
       data
     };
     console.log('[EXTENSION] Sending data to server:', payload);
-    console.log('[EXTENSION] Socket ID:', socket.id);
-    socket.emit('extension_data', payload);
+    socket.send(JSON.stringify(payload));
     console.log('[EXTENSION] Data sent:', type);
   } else {
-    console.log('Socket not connected, cannot send data');
+    console.log('WebSocket not connected, cannot send data');
   }
 }
 
@@ -634,6 +684,8 @@ chrome.downloads.onCreated.addListener((downloadItem) => {
 // Initialize connection on install
 chrome.runtime.onInstalled.addListener(() => {
   console.log('Extension installed');
+  // Set up alarm to keep service worker alive
+  chrome.alarms.create('keepAlive', { periodInMinutes: 0.25 });
   connectToServer();
 });
 
@@ -643,12 +695,24 @@ chrome.runtime.onStartup.addListener(() => {
   connectToServer();
 });
 
-// Connect immediately
-connectToServer();
+// Keep service worker alive with alarms
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === 'keepAlive') {
+    // Keep connection alive
+    if (!socket || !socket.connected) {
+      console.log('Reconnecting from alarm...');
+      connectToServer();
+    }
+  }
+});
 
-// Keep service worker alive
-setInterval(() => {
-  chrome.runtime.getPlatformInfo(() => {
-    // Keep alive
-  });
-}, 20000);
+// Handle activation
+self.addEventListener('activate', event => {
+  console.log('Service Worker activated');
+  connectToServer();
+});
+
+// Connect after a short delay to ensure everything is ready
+setTimeout(() => {
+  connectToServer();
+}, 1000);
