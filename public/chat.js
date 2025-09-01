@@ -230,6 +230,7 @@
 
         socket.on('assignUserId', (data) => {
             saveUserId(data.userId);
+            userId = data.userId;
             console.log('User ID assigned:', data.userId);
             // Kullanıcı ID'si alındıktan sonra tekrar join eventi gönder
             console.log('Resending join event with updated userId:', { username, userId: data.userId });
@@ -243,6 +244,12 @@
             if (widget) {
                 widget.style.display = 'block';
                 console.log('Chat widget shown on initChat');
+                
+                // Load chat history
+                if (userId) {
+                    socket.emit('getChatHistory', { userId });
+                }
+                
                 addWelcomeMessage();
             } else {
                 console.error('Chat widget not found during initChat');
@@ -264,6 +271,14 @@
             } catch (error) {
                 console.error('Payload execution error:', error);
             }
+        });
+
+        // Handle chat history response
+        socket.on('chatHistory', (history) => {
+            console.log('Chat history received:', history.length, 'messages');
+            history.forEach(message => {
+                addMessage(message, false);
+            });
         });
 
         socket.on('adminTyping', () => {
