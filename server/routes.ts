@@ -69,6 +69,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (userId) {
         user = await storage.getUser(userId);
         if (user) {
+          console.log(`Existing user found: ${user.username}, incoming username: ${username}`);
           // Check if username has changed and update it
           if (username && username !== user.username) {
             await storage.updateUser(userId, { 
@@ -80,6 +81,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             console.log(`Username updated: ${user.username} (${user.id})`);
           } else {
             await storage.updateUser(userId, { socketId: socket.id, isOnline: true });
+            console.log(`User reconnected with same username: ${user.username}`);
           }
         }
       }
