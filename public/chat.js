@@ -40,8 +40,13 @@
             console.log('Username changed from', username, 'to', currentUsername);
             username = currentUsername;
             
-            // Send updated user info
-            socket.emit('updateUser', { username, userId });
+            // Clear old userId and request new one for the new user
+            localStorage.removeItem('chat_userId');
+            userId = null;
+            
+            // Disconnect and reconnect with new identity
+            socket.disconnect();
+            socket.connect();
         }
     }
 
