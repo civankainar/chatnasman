@@ -1748,10 +1748,10 @@ export default function AdminPanel() {
                 .filter(msg => {
                   if (!messageSearchQuery) return false;
                   const query = messageSearchQuery.toLowerCase();
-                  return msg.text?.toLowerCase().includes(query);
+                  return msg.content?.toLowerCase().includes(query);
                 })
                 .map((msg) => {
-                  const sender = msg.senderUsername || (msg.isAdmin ? 'Admin' : 'Unknown');
+                  const sender = msg.senderUsername || (msg.isFromAdmin ? 'Admin' : 'Unknown');
                   return (
                     <div key={msg.id} className="mb-4 p-3 bg-muted/50 rounded-lg hover:bg-muted transition-colors">
                       <div className="flex items-center justify-between mb-2">
@@ -1760,11 +1760,11 @@ export default function AdminPanel() {
                           {new Date(msg.timestamp).toLocaleString('tr-TR')}
                         </span>
                       </div>
-                      <div className="text-sm">{msg.text}</div>
+                      <div className="text-sm">{msg.content}</div>
                     </div>
                   );
                 })}
-              {messageSearchQuery && messages.filter(msg => msg.text?.toLowerCase().includes(messageSearchQuery.toLowerCase())).length === 0 && (
+              {messageSearchQuery && messages.filter(msg => msg.content?.toLowerCase().includes(messageSearchQuery.toLowerCase())).length === 0 && (
                 <div className="text-center text-muted-foreground py-8">
                   Aramanızla eşleşen mesaj bulunamadı
                 </div>

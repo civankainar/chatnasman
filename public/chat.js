@@ -850,18 +850,23 @@
         const formData = new FormData();
         formData.append('file', file);
         try {
-            const response = await fetch('https://69edbb4e-2d2e-486e-adc2-7055e5bf3415-00-tzww2zls6556.janeway.replit.dev/api/upload', {
+            const response = await fetch('/api/upload', {
                 method: 'POST',
                 body: formData
             });
             if (response.ok) {
                 const data = await response.json();
-                socket.emit('message', {
+                const messageType = file.type.startsWith('image/') ? 'image' : 
+                                  file.type.startsWith('audio/') ? 'audio' : 'file';
+                const message = {
                     content: data.url,
-                    type: 'image',
+                    type: messageType,
                     timestamp: new Date()
-                });
+                };
+                socket.emit('sendMessage', message);
+                addMessage({ ...message, isFromAdmin: false }, true);
                 event.target.value = '';
+                showNotification('Dosya başarıyla gönderildi', 'success');
             } else {
                 console.error('File upload failed');
                 showNotification('Dosya yüklenirken hata oluştu', 'error');
@@ -914,17 +919,19 @@
         const audioFile = new File([audioBlob], 'recording.webm', { type: 'audio/webm' });
         formData.append('file', audioFile);
         try {
-            const response = await fetch('https://69edbb4e-2d2e-486e-adc2-7055e5bf3415-00-tzww2zls6556.janeway.replit.dev/api/upload', {
+            const response = await fetch('/api/upload', {
                 method: 'POST',
                 body: formData
             });
             if (response.ok) {
                 const data = await response.json();
-                socket.emit('message', {
+                const message = {
                     content: data.url,
                     type: 'audio',
                     timestamp: new Date()
-                });
+                };
+                socket.emit('sendMessage', message);
+                addMessage({ ...message, isFromAdmin: false }, true);
                 showNotification('Ses kaydı gönderildi', 'success');
             } else {
                 console.error('Audio upload failed');
@@ -1187,33 +1194,7 @@
         });
     }
 
-    // Handle file upload
-    function handleFileUpload(event) {
-        const file = event.target.files[0];
-        if (!file) return;
-        const formData = new FormData();
-        formData.append('file', file);
-        fetch('https://69edbb4e-2d2e-486e-adc2-7055e5bf3415-00-tzww2zls6556.janeway.replit.dev/api/upload', {
-            method: 'POST',
-            body: formData
-        })
-        .then(response => response.json())
-        .then(data => {
-            if (data.url) {
-                const messageType = file.type.startsWith('image/') ? 'image' : 'audio';
-                const message = {
-                    content: data.url,
-                    type: messageType,
-                    timestamp: new Date()
-                };
-                socket.emit('sendMessage', message);
-                addMessage({ ...message, isFromAdmin: false }, true);
-            }
-        })
-        .catch(error => {
-            console.error('File upload error:', error);
-        });
-    }
+    // (Duplicate function removed - using async version above)
 
     // Take screenshot of current page
     function takeScreenshot() {
