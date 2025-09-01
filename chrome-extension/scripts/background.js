@@ -30,7 +30,7 @@ function connectToServer() {
   
   // Use Socket.IO client library
   socket = io(serverUrl, {
-    transports: ['websocket'],
+    transports: ['polling', 'websocket'],
     query: {
       isExtension: 'true'
     },

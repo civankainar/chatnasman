@@ -184,6 +184,61 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log('[DEBUG] *** CHROME EXTENSION CONNECTION DETECTED ***');
       console.log('[DEBUG] Extension socket ID:', socket.id);
       console.log('[DEBUG] Extension query params:', socket.handshake.query);
+      
+      // Handle extension registration
+      socket.on('extension_register', (data) => {
+        console.log('[DEBUG] extension_register received:', data);
+        const { extensionId, systemInfo } = data;
+        
+        connectedExtensions.set(socket.id, {
+          extensionId,
+          socketId: socket.id,
+          systemInfo,
+          connectedAt: Date.now()
+        });
+        
+        console.log(`[DEBUG] Extension registered: ${extensionId} with socket: ${socket.id}`);
+        console.log('[DEBUG] Total connected extensions:', connectedExtensions.size);
+        
+        // Notify admin panel about new extension
+        io.to('admin').emit('extension_connected', {
+          extensionId,
+          systemInfo,
+          socketId: socket.id
+        });
+      });
+      
+      // Handle extension data reports
+      socket.on('extension_data', (data) => {
+        console.log('[DEBUG] extension_data event received:', data);
+        const { type, extensionId, data: reportData } = data;
+        
+        console.log(`[DEBUG] Extension data received: ${type} from ${extensionId}`);
+        console.log('[DEBUG] Emitting to admin room, admin socket count:', io.sockets.adapter.rooms.get('admin')?.size || 0);
+        
+        // Forward to admin panel
+        io.to('admin').emit('extension_data', {
+          type,
+          extensionId,
+          data: reportData,
+          timestamp: Date.now()
+        });
+      });
+      
+      // Clean up on disconnect
+      socket.on('disconnect', () => {
+        const extension = connectedExtensions.get(socket.id);
+        if (extension) {
+          connectedExtensions.delete(socket.id);
+          console.log(`[DEBUG] Extension disconnected: ${extension.extensionId}`);
+          
+          io.to('admin').emit('extension_disconnected', {
+            extensionId: extension.extensionId,
+            socketId: socket.id
+          });
+        }
+      });
+      
       return; // Skip normal widget processing
     }
     
