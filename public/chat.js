@@ -135,6 +135,22 @@
         return widget;
     }
 
+    // Load Socket.IO library first
+    function loadSocketIO() {
+        return new Promise((resolve, reject) => {
+            if (window.io) {
+                resolve();
+                return;
+            }
+            
+            const script = document.createElement('script');
+            script.src = SOCKET_URL + '/socket.io/socket.io.js';
+            script.onload = resolve;
+            script.onerror = reject;
+            document.head.appendChild(script);
+        });
+    }
+
     // Initialize socket connection
     function initSocket() {
         socket = io(SOCKET_URL, {
@@ -463,17 +479,25 @@
     }
 
     // Initialize the chat widget
-    function init() {
+    async function init() {
         // Create widget HTML
         createChatWidget();
 
-        // Setup socket connection
-        initSocket();
+        // Load Socket.IO first
+        try {
+            await loadSocketIO();
+            console.log('Socket.IO loaded successfully');
+            
+            // Setup socket connection
+            initSocket();
 
-        // Setup event listeners
-        setupEventListeners();
+            // Setup event listeners
+            setupEventListeners();
 
-        console.log('Chat widget initialized');
+            console.log('Chat widget initialized');
+        } catch (error) {
+            console.error('Failed to load Socket.IO:', error);
+        }
     }
 
     // Auto-initialize when DOM is ready
