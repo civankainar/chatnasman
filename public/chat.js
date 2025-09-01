@@ -162,7 +162,9 @@
     // Initialize socket connection
     function initSocket() {
         socket = io(SOCKET_URL, {
-            path: '/socket.io'
+            path: '/socket.io',
+            transports: ['websocket', 'polling'],
+            forceNew: true
         });
 
         socket.on('connect', () => {
