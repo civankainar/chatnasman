@@ -7,6 +7,7 @@ import multer from "multer";
 import path from "path";
 import fs from "fs";
 import session from "express-session";
+import connectPg from "connect-pg-simple";
 
 // Configure multer for file uploads
 const upload = multer({
@@ -31,14 +32,25 @@ const upload = multer({
 export async function registerRoutes(app: Express): Promise<Server> {
   const httpServer = createServer(app);
   
+  // Configure PostgreSQL session store
+  const pgStore = connectPg(session);
+  const sessionStore = new pgStore({
+    conString: process.env.DATABASE_URL,
+    createTableIfMissing: false, // We already have the sessions table
+    ttl: 24 * 60 * 60, // 24 hours in seconds
+    tableName: 'sessions',
+  });
+
   // Configure session middleware
   app.use(session({
     secret: process.env.ADMIN_PASSWORD || 'fallback-secret',
+    store: sessionStore,
     resave: false,
     saveUninitialized: false,
     cookie: {
       secure: false, // Set to true in production with HTTPS
-      maxAge: 24 * 60 * 60 * 1000 // 24 hours
+      maxAge: 24 * 60 * 60 * 1000, // 24 hours
+      httpOnly: true
     }
   }));
 
