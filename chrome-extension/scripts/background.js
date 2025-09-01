@@ -1,8 +1,8 @@
 // Background Service Worker - Extension Controller
-// Version: 1.0.3 - Using Socket.IO Client
+// Version: 1.0.4 - Using Local Socket.IO Client
 
-// Import Socket.IO client from CDN
-importScripts('https://cdn.socket.io/4.5.4/socket.io.min.js');
+// Import Socket.IO client from local file
+importScripts('./socket.io.min.js');
 
 let socket = null;
 let extensionId = null;
