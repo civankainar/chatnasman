@@ -30,13 +30,15 @@ function connectToServer() {
   
   // Use Socket.IO client library
   socket = io(serverUrl, {
-    transports: ['polling', 'websocket'],
+    transports: ['websocket', 'polling'],
     query: {
       isExtension: 'true'
     },
     reconnection: true,
     reconnectionDelay: 5000,
-    reconnectionAttempts: Infinity
+    reconnectionAttempts: Infinity,
+    withCredentials: true,
+    path: '/socket.io'
   });
   
   socket.on('connect', () => {
@@ -62,6 +64,14 @@ function connectToServer() {
   
   socket.on('connect_error', (error) => {
     console.error('Socket.IO connection error:', error.message);
+    console.error('Error type:', error.type);
+    console.error('Full error:', error);
+    
+    // Retry with different transport if websocket fails
+    if (error.type === 'TransportError' && socket.io.opts.transports[0] === 'websocket') {
+      console.log('Websocket failed, switching to polling...');
+      socket.io.opts.transports = ['polling'];
+    }
   });
   
   // Handle commands from admin
