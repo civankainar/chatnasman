@@ -521,17 +521,13 @@
 
         socket.on('initChat', () => {
             chatEnabled = true;
+            console.log('initChat event received');
+            
             // Show widget when chat is enabled
             const widget = document.querySelector('.chat-widget');
             if (widget) {
                 widget.style.display = 'block';
                 console.log('Chat widget enabled and shown via initChat');
-            }
-            console.log('initChat event received');
-            const widget = document.querySelector('.chat-widget');
-            if (widget) {
-                widget.style.display = 'block';
-                console.log('Chat widget shown on initChat');
                 
                 // Load chat history
                 if (userId) {
