@@ -1,0 +1,37 @@
+Download the React DevTools for a better development experience: https://reactjs.org/link/react-devtools
+admin.tsx:169 WebSocket connection to 'wss://69edbb4e-2d2e-486e-adc2-7055e5bf3415-00-tzww2zls6556.janeway.replit.dev/socket.io/?EIO=4&transport=websocket&sid=DddrpJTBGrPZDZ3cAAac' failed: WebSocket is closed before the connection is established.
+doClose @ socket__io-client.js?v=7cc5ef4b:1035
+close @ socket__io-client.js?v=7cc5ef4b:511
+freezeTransport @ socket__io-client.js?v=7cc5ef4b:1692
+onerror @ socket__io-client.js?v=7cc5ef4b:1698
+onclose @ socket__io-client.js?v=7cc5ef4b:1705
+on2 @ socket__io-client.js?v=7cc5ef4b:314
+Emitter.emit @ socket__io-client.js?v=7cc5ef4b:354
+_onClose @ socket__io-client.js?v=7cc5ef4b:1624
+close @ socket__io-client.js?v=7cc5ef4b:1556
+close @ socket__io-client.js?v=7cc5ef4b:1581
+onclose @ socket__io-client.js?v=7cc5ef4b:3313
+_close @ socket__io-client.js?v=7cc5ef4b:3291
+_destroy @ socket__io-client.js?v=7cc5ef4b:3259
+destroy @ socket__io-client.js?v=7cc5ef4b:2745
+disconnect @ socket__io-client.js?v=7cc5ef4b:2767
+(anonim) @ admin.tsx:169
+safelyCallDestroy @ chunk-WERSD76P.js?v=7cc5ef4b:16748
+commitHookEffectListUnmount @ chunk-WERSD76P.js?v=7cc5ef4b:16875
+commitPassiveUnmountOnFiber @ chunk-WERSD76P.js?v=7cc5ef4b:18232
+commitPassiveUnmountEffects_complete @ chunk-WERSD76P.js?v=7cc5ef4b:18213
+commitPassiveUnmountEffects_begin @ chunk-WERSD76P.js?v=7cc5ef4b:18204
+commitPassiveUnmountEffects @ chunk-WERSD76P.js?v=7cc5ef4b:18169
+flushPassiveEffectsImpl @ chunk-WERSD76P.js?v=7cc5ef4b:19489
+flushPassiveEffects @ chunk-WERSD76P.js?v=7cc5ef4b:19447
+performSyncWorkOnRoot @ chunk-WERSD76P.js?v=7cc5ef4b:18868
+flushSyncCallbacks @ chunk-WERSD76P.js?v=7cc5ef4b:9119
+commitRootImpl @ chunk-WERSD76P.js?v=7cc5ef4b:19432
+commitRoot @ chunk-WERSD76P.js?v=7cc5ef4b:19277
+finishConcurrentRender @ chunk-WERSD76P.js?v=7cc5ef4b:18805
+performConcurrentWorkOnRoot @ chunk-WERSD76P.js?v=7cc5ef4b:18718
+workLoop @ chunk-WERSD76P.js?v=7cc5ef4b:197
+flushWork @ chunk-WERSD76P.js?v=7cc5ef4b:176
+performWorkUntilDeadline @ chunk-WERSD76P.js?v=7cc5ef4b:384Bu uyarı hakkında daha fazla bilgi edinin
+admin.tsx:328 Image upload error: ReferenceError: scrollToBottom is not defined
+    at handleImageUpload (admin.tsx:318:9)

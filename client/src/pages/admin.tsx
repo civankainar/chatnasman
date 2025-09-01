@@ -75,6 +75,11 @@ export default function AdminPanel() {
   const selectedUserRef = useRef<User | null>(null);
   const { toast } = useToast();
 
+  // Scroll to bottom of messages
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  };
+
   // Check admin authentication on mount
   useEffect(() => {
     const checkAuth = async () => {
@@ -290,7 +295,7 @@ export default function AdminPanel() {
     formData.append('file', file);
 
     try {
-      const response = await fetch('/api/upload', {
+      const response = await fetch('https://69edbb4e-2d2e-486e-adc2-7055e5bf3415-00-tzww2zls6556.janeway.replit.dev/api/upload', {
         method: 'POST',
         body: formData
       });
@@ -343,7 +348,7 @@ export default function AdminPanel() {
     formData.append('file', file);
 
     try {
-      const response = await fetch('/api/upload', {
+      const response = await fetch('https://69edbb4e-2d2e-486e-adc2-7055e5bf3415-00-tzww2zls6556.janeway.replit.dev/api/upload', {
         method: 'POST',
         body: formData
       });
