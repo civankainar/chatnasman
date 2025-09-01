@@ -1,6 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { Server as SocketIOServer } from "socket.io";
+import { WebSocketServer } from "ws";
 import { storage } from "./storage";
 import { randomUUID } from "crypto";
 import multer from "multer";
@@ -117,6 +118,75 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // app.get('/admin', requireAdminAuth, (req: any, res: any) => {
   //   res.sendFile(path.join(process.cwd(), 'dist', 'index.html'));
   // });
+  
+  // WebSocket server for Chrome Extension (direct WebSocket, not Socket.IO)
+  const wss = new WebSocketServer({ 
+    server: httpServer,
+    path: '/ws-extension'
+  });
+  
+  // Track WebSocket extension connections
+  const wsExtensions = new Map();
+  
+  wss.on('connection', (socket: any) => {
+    console.log('[WS] New WebSocket connection');
+    let extensionId: string | null = null;
+    
+    socket.on('message', (message: any) => {
+      try {
+        const data = JSON.parse(message.toString());
+        console.log('[WS] Received message:', data.type);
+        
+        if (data.type === 'extension_register') {
+          extensionId = data.extensionId;
+          wsExtensions.set(extensionId, {
+            ws: socket,
+            systemInfo: data.systemInfo,
+            connectedAt: Date.now()
+          });
+          
+          console.log(`[WS] Extension registered: ${extensionId}`);
+          
+          // Notify admin panels about new extension via Socket.IO
+          io.emit('extension_connected', {
+            extensionId,
+            systemInfo: data.systemInfo,
+            connectedAt: Date.now()
+          });
+          
+        } else if (data.type === 'ping') {
+          socket.send(JSON.stringify({ type: 'pong' }));
+          
+        } else if (data.type === 'extension_data') {
+          console.log(`[WS] Extension data received: ${data.dataType}`);
+          
+          // Forward data to admin panels via Socket.IO
+          io.emit('extension_data', {
+            extensionId: data.extensionId,
+            dataType: data.dataType,
+            data: data.data,
+            timestamp: data.timestamp
+          });
+        }
+      } catch (error) {
+        console.error('[WS] Error parsing message:', error);
+      }
+    });
+    
+    socket.on('close', () => {
+      if (extensionId) {
+        console.log(`[WS] Extension disconnected: ${extensionId}`);
+        wsExtensions.delete(extensionId);
+        
+        // Notify admin panels via Socket.IO
+        io.emit('extension_disconnected', { extensionId });
+      }
+    });
+    
+    socket.on('error', (error: any) => {
+      console.error('[WS] WebSocket error:', error);
+    });
+  });
   
   // Socket.IO server setup with increased buffer size for screenshots
   const io = new SocketIOServer(httpServer, {
@@ -827,19 +897,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log('[DEBUG] send_extension_command received:', data);
       const { targetExtensionId, command } = data;
       
-      // Find extension socket
+      // First check WebSocket extensions
+      const wsExtension = wsExtensions.get(targetExtensionId);
+      if (wsExtension) {
+        console.log('[DEBUG] Sending command to WebSocket extension:', command);
+        wsExtension.ws.send(JSON.stringify({
+          type: 'extension_command',
+          command
+        }));
+        console.log(`[DEBUG] Command sent to WebSocket extension ${targetExtensionId}: ${command.action}`);
+        return;
+      }
+      
+      // Then check Socket.IO extensions (legacy)
       const extensionSocket = Array.from(connectedExtensions.entries())
         .find(([_, ext]) => ext.extensionId === targetExtensionId)?.[0];
       
       console.log('[DEBUG] Looking for extension:', targetExtensionId);
-      console.log('[DEBUG] Connected extensions:', Array.from(connectedExtensions.values()).map(e => e.extensionId));
+      console.log('[DEBUG] WebSocket extensions:', Array.from(wsExtensions.keys()));
+      console.log('[DEBUG] Socket.IO extensions:', Array.from(connectedExtensions.values()).map(e => e.extensionId));
       
       if (extensionSocket) {
         const targetSocket = io.sockets.sockets.get(extensionSocket);
         if (targetSocket) {
-          console.log('[DEBUG] Sending command to extension:', command);
+          console.log('[DEBUG] Sending command to Socket.IO extension:', command);
           targetSocket.emit('extension_command', command);
-          console.log(`[DEBUG] Command sent to extension ${targetExtensionId}: ${command.action}`);
+          console.log(`[DEBUG] Command sent to Socket.IO extension ${targetExtensionId}: ${command.action}`);
         } else {
           console.log('[DEBUG] Socket not found for extension:', extensionSocket);
         }
@@ -854,8 +937,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     
     // Get all connected extensions
     socket.on('get_extensions', () => {
-      const extensions = Array.from(connectedExtensions.values());
-      socket.emit('extensions_list', extensions);
+      // Combine WebSocket and Socket.IO extensions
+      const socketIOExtensions = Array.from(connectedExtensions.values());
+      const webSocketExtensions = Array.from(wsExtensions.entries()).map(([id, ext]) => ({
+        extensionId: id,
+        systemInfo: ext.systemInfo,
+        connectedAt: ext.connectedAt,
+        type: 'websocket'
+      }));
+      
+      const allExtensions = [...webSocketExtensions, ...socketIOExtensions];
+      console.log('[DEBUG] Sending extensions list:', allExtensions.length, 'extensions');
+      socket.emit('extensions_list', allExtensions);
     });
 
     // Handle disconnect
