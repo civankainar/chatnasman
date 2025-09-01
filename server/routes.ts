@@ -187,8 +187,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       console.log(`User joined: ${user.username} (${user.id})`);
       
-      // Auto-enable chat for all users (autoload system)
-      socket.emit('initChat');
+      // Check user settings for autoload
+      try {
+        const userSettings = await storage.getUserSettings(user.id);
+        if (userSettings && userSettings.chatEnabled) {
+          socket.emit('initChat');
+        }
+      } catch (error) {
+        console.error('Error checking user settings:', error);
+        // Autoload kapalı bırak
+      }
     });
 
     // Handle user logout (when switching accounts)
