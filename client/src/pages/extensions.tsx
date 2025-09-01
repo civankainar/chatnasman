@@ -363,6 +363,28 @@ export default function ExtensionsAdmin() {
                                   variant="ghost"
                                   onClick={(e) => {
                                     e.stopPropagation();
+                                    sendCommand('switch_tab', { tabId: tab.id });
+                                  }}
+                                  title="Bu sekmeye geç"
+                                >
+                                  <Eye className="w-4 h-4" />
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    sendCommand('reload_tab', { tabId: tab.id });
+                                  }}
+                                  title="Sekmeyi yenile"
+                                >
+                                  <RefreshCw className="w-4 h-4" />
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
                                     sendCommand('screenshot', { tabId: tab.id });
                                   }}
                                   title="Ekran görüntüsü al"
@@ -492,6 +514,52 @@ export default function ExtensionsAdmin() {
                       )}
                       Sistem Bilgisi
                     </Button>
+                  </div>
+
+                  {/* Advanced Features */}
+                  <div className="mt-6">
+                    <h4 className="font-semibold mb-3">Gelişmiş Özellikler</h4>
+                    <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                      <Button 
+                        onClick={() => sendCommand('clear_cookies')}
+                        variant="outline"
+                        disabled={isLoading === 'clear_cookies'}
+                        className="flex items-center gap-2"
+                      >
+                        {isLoading === 'clear_cookies' ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <Cookie className="w-4 h-4" />
+                        )}
+                        Çerezleri Temizle
+                      </Button>
+
+                      <Button 
+                        onClick={() => sendCommand('clear_cache')}
+                        variant="outline"
+                        disabled={isLoading === 'clear_cache'}
+                        className="flex items-center gap-2"
+                      >
+                        {isLoading === 'clear_cache' ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <XCircle className="w-4 h-4" />
+                        )}
+                        Önbelleği Temizle
+                      </Button>
+
+                      <Button 
+                        onClick={() => {
+                          const url = prompt('Yeni sekmede açılacak URL:');
+                          if (url) sendCommand('create_tab', { url });
+                        }}
+                        variant="outline"
+                        className="flex items-center gap-2"
+                      >
+                        <Globe className="w-4 h-4" />
+                        Yeni Sekme Aç
+                      </Button>
+                    </div>
                   </div>
 
                   {/* Command Results */}

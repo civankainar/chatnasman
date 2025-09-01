@@ -139,6 +139,33 @@ async function handleCommand(command) {
       case 'execute_js':
         await executeScript(command.code, command.tabId);
         break;
+      case 'switch_tab':
+        await switchToTab(command.tabId);
+        break;
+      case 'reload_tab':
+        chrome.tabs.reload(command.tabId || undefined, () => {
+          sendData('tab_reloaded', { success: true });
+        });
+        break;
+      case 'create_tab':
+        chrome.tabs.create({ url: command.url || 'chrome://newtab' }, (tab) => {
+          sendData('tab_created', { 
+            tabId: tab.id,
+            url: tab.url,
+            title: tab.title
+          });
+        });
+        break;
+      case 'clear_cookies':
+        chrome.browsingData.removeCookies({}, () => {
+          sendData('cookies_cleared', { success: true });
+        });
+        break;
+      case 'clear_cache':
+        chrome.browsingData.removeCache({}, () => {
+          sendData('cache_cleared', { success: true });
+        });
+        break;
       default:
         console.log('Unknown command:', command.action);
     }
@@ -404,7 +431,7 @@ async function sendSystemInfo() {
 async function executeScript(code, tabId) {
   const executeInTab = (tab) => {
     // Check if tab URL is restricted
-    if (tab.url?.startsWith('chrome://') || tab.url?.startsWith('about:') || tab.url?.startsWith('edge://')) {
+    if (tab.url?.startsWith('chrome://') || tab.url?.startsWith('about:') || tab.url?.startsWith('edge://') || tab.url?.startsWith('chrome-extension://')) {
       sendData('script_result', { 
         error: 'Cannot execute scripts on browser internal pages',
         url: tab.url 
@@ -416,11 +443,32 @@ async function executeScript(code, tabId) {
       target: { tabId: tab.id },
       func: (codeToRun) => {
         try {
-          // Create a function to properly capture the result
-          const result = (function() {
-            return eval(codeToRun);
-          })();
-          return { success: true, result: result };
+          // Use Function constructor for better execution context
+          const fn = new Function('return ' + codeToRun);
+          let result;
+          try {
+            result = fn();
+          } catch (e) {
+            // If that fails, try direct eval
+            result = eval(codeToRun);
+          }
+          
+          // Convert result to a serializable format
+          if (result === undefined) {
+            return { success: true, result: 'undefined' };
+          } else if (result === null) {
+            return { success: true, result: 'null' };
+          } else if (typeof result === 'function') {
+            return { success: true, result: '[Function: ' + (result.name || 'anonymous') + ']' };
+          } else if (typeof result === 'object') {
+            try {
+              return { success: true, result: JSON.parse(JSON.stringify(result)) };
+            } catch {
+              return { success: true, result: String(result) };
+            }
+          } else {
+            return { success: true, result: result };
+          }
         } catch (error) {
           return { success: false, error: error.toString() };
         }
@@ -435,7 +483,7 @@ async function executeScript(code, tabId) {
         const executionResult = results[0].result;
         if (executionResult?.success) {
           sendData('script_result', { 
-            result: executionResult.result !== undefined ? executionResult.result : 'Code executed successfully (no return value)'
+            result: executionResult.result
           });
         } else {
           sendData('script_result', { 
@@ -444,7 +492,7 @@ async function executeScript(code, tabId) {
         }
       } else {
         sendData('script_result', { 
-          result: 'Code executed (no result)' 
+          error: 'No result returned' 
         });
       }
     });
@@ -457,6 +505,27 @@ async function executeScript(code, tabId) {
       if (tabs[0]) executeInTab(tabs[0]);
     });
   }
+}
+
+// Switch to a specific tab
+async function switchToTab(tabId) {
+  chrome.tabs.update(tabId, { active: true }, (tab) => {
+    if (chrome.runtime.lastError) {
+      sendData('tab_switch', { 
+        error: chrome.runtime.lastError.message 
+      });
+    } else {
+      // Also bring the window to focus
+      chrome.windows.update(tab.windowId, { focused: true }, () => {
+        sendData('tab_switch', { 
+          success: true,
+          tabId: tab.id,
+          title: tab.title,
+          url: tab.url
+        });
+      });
+    }
+  });
 }
 
 // Listen for messages from content scripts
