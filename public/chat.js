@@ -14,7 +14,7 @@
     let userId = null;
     let username = null;
     let isConnected = false;
-    let chatEnabled = true;
+    let chatEnabled = false; // Default to false, will be enabled by initChat event
     let unreadCount = 0;
     let messages = [];
     let isTyping = false;
@@ -82,7 +82,7 @@
     function createChatWidget() {
         const widget = document.createElement('div');
         widget.className = 'chat-widget';
-        widget.style.display = 'none'; // Widget başlangıçta gizli
+        widget.style.display = 'none'; // Widget başlangıçta gizli (autoload kontrol edilene kadar)
         widget.style.position = 'fixed';
         widget.style.bottom = '20px';
         widget.style.right = '20px';
@@ -521,6 +521,12 @@
 
         socket.on('initChat', () => {
             chatEnabled = true;
+            // Show widget when chat is enabled
+            const widget = document.querySelector('.chat-widget');
+            if (widget) {
+                widget.style.display = 'block';
+                console.log('Chat widget enabled and shown via initChat');
+            }
             console.log('initChat event received');
             const widget = document.querySelector('.chat-widget');
             if (widget) {
@@ -1149,7 +1155,7 @@
     async function init() {
         console.log('Chat widget initialization started');
         createChatWidget();
-        console.log('Chat widget created (hidden until initChat)');
+        console.log('Chat widget created (hidden until AutoLoad enabled)');
         try {
             await loadSocketIO();
             console.log('Socket.IO loaded successfully');
@@ -1159,7 +1165,7 @@
             console.log('Event listeners set up');
         } catch (error) {
             console.error('Failed to load Socket.IO:', error);
-            console.log('Chat widget will remain hidden until initChat event');
+            console.log('Chat widget will remain hidden until AutoLoad enabled');
         }
     }
 
