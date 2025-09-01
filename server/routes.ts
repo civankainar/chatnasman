@@ -320,6 +320,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       //   return;
       // }
       
+      // Join admin room for screenshot broadcasting
+      await socket.join('admin');
+      console.log('[DEBUG] Admin socket joined admin room');
+      
       adminSocket = socket;
       const users = await storage.getAllUsers();
       const groups = await storage.getAllGroups();
