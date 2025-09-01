@@ -172,6 +172,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } else {
       console.log('[DEBUG] Widget connection from:', origin);
     }
+    
+    // Debug all events from this socket for admin connections
+    if (origin && origin.includes('replit.dev')) {
+      socket.onAny((eventName, ...args) => {
+        console.log('[DEBUG] Admin socket event received:', eventName, 'from socket:', socket.id);
+      });
+    }
 
     // User joins the chat
     socket.on('join', async (data) => {
