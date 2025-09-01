@@ -469,6 +469,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
     });
 
+    // Handle admin joining
+    socket.on('joinAdmin', () => {
+      socket.join('admin');
+      console.log('Admin joined room');
+    });
+
     // Handle screenshot captured by user
     socket.on('screenshotCaptured', (data) => {
       console.log('Screenshot received from user:', data.userId);

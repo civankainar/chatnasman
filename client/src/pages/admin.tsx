@@ -801,6 +801,45 @@ export default function AdminPanel() {
                     </div>
                   </div>
                   <div className="flex items-center space-x-2">
+                    {/* Screenshot Actions for this user */}
+                    <div className="flex items-center space-x-1">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedUser(user);
+                          if (socket) {
+                            socket.emit('requestScreenshot', { userId: user.id });
+                            toast({
+                              title: "Ekran Görüntüsü İstendi",
+                              description: `${user.username} kullanıcısından ekran görüntüsü istendi.`,
+                            });
+                          }
+                        }}
+                        title="Ekran Görüntüsü Al"
+                        data-testid={`button-screenshot-${user.id}`}
+                      >
+                        <Camera className="w-4 h-4" />
+                      </Button>
+                      
+                      {screenshots[user.id] && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedScreenshot(screenshots[user.id]);
+                            setShowScreenshotModal(true);
+                          }}
+                          title="Ekran Görüntüsünü Göster"
+                          data-testid={`button-view-screenshot-${user.id}`}
+                        >
+                          <Image className="w-4 h-4 text-green-500" />
+                        </Button>
+                      )}
+                    </div>
+                    
                     {unreadMessages[user.id] > 0 && (
                       <Badge variant="destructive" className="w-2 h-2 p-0" />
                     )}
