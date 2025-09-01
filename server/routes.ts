@@ -135,53 +135,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     headers["Access-Control-Allow-Credentials"] = true;
   });
 
-  // Integrate session middleware with Socket.IO - make it a proper wrapper
+  // TEMPORARILY DISABLE session middleware to test connection
   io.use((socket: any, next: any) => {
-    const req = socket.request;
-    
-    // Create a proper mock response object for session middleware
-    const res = {
-      getHeader: (name: string) => undefined,
-      setHeader: (name: string, value: any) => {},
-      removeHeader: (name: string) => {},
-      writeHead: (statusCode: number, headers?: any) => {},
-      end: (data?: any) => {},
-      on: (event: string, listener: Function) => {},
-      once: (event: string, listener: Function) => {},
-      emit: (event: string, ...args: any[]) => false,
-      listeners: (event: string) => [],
-      setMaxListeners: (n: number) => {},
-      cookie: (name: string, value: any, options?: any) => {},
-      status: (code: number) => res,
-      send: (body?: any) => res,
-      json: (obj?: any) => res,
-      redirect: (url: string) => {},
-      render: (view: string, options?: any) => {},
-      locals: {},
-      headersSent: false,
-      statusCode: 200,
-      statusMessage: 'OK'
-    };
-
-    // Add additional session properties that might be needed
-    Object.defineProperty(req, 'sessionStore', {
-      value: sessionStore,
-      writable: false,
-      enumerable: false
-    });
-
-    console.log('[DEBUG] Socket.IO session middleware - running for socket:', socket.id);
-    
-    // Run session middleware
-    sessionMiddleware(req, res as any, (err: any) => {
-      console.log('[DEBUG] Session middleware callback - error:', err);
-      console.log('[DEBUG] Session data:', req.session);
-      if (err) {
-        console.log('[DEBUG] Session middleware error:', err);
-        return next(err);
-      }
-      next();
-    });
+    console.log('[DEBUG] Socket.IO middleware - bypassing session for testing, socket:', socket.id);
+    // Skip session middleware for now
+    next();
   });
 
   // Store admin socket reference
@@ -202,7 +160,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Socket.IO event handlers
   io.on('connection', (socket) => {
-    console.log('User connected:', socket.id);
+    console.log('[DEBUG] Socket.IO connection established:', socket.id);
+    console.log('[DEBUG] Socket request headers:', socket.request.headers);
 
     // User joins the chat
     socket.on('join', async (data) => {

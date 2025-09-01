@@ -173,14 +173,29 @@ export default function AdminPanel() {
   useEffect(() => {
     if (!isAuthenticated) return;
     
+    console.log('[DEBUG ADMIN CLIENT] Creating socket connection...');
     const socketConnection = io({
       path: "/socket.io",
       withCredentials: true
     });
 
+    socketConnection.on('connect', () => {
+      console.log('[DEBUG ADMIN CLIENT] Socket connected successfully');
+    });
+
+    socketConnection.on('disconnect', (reason) => {
+      console.log('[DEBUG ADMIN CLIENT] Socket disconnected:', reason);
+    });
+
+    socketConnection.on('connect_error', (error) => {
+      console.log('[DEBUG ADMIN CLIENT] Socket connection error:', error);
+    });
+
+    console.log('[DEBUG ADMIN CLIENT] Socket created, emitting joinAdmin...');
     socketConnection.emit('joinAdmin');
     
     socketConnection.on('adminAuthRequired', () => {
+      console.log('[DEBUG ADMIN CLIENT] Admin authentication required - redirecting to login');
       setIsAuthenticated(false);
       toast({
         title: "Oturum Süresi Doldu",
