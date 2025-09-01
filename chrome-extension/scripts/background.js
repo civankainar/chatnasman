@@ -234,54 +234,135 @@ async function captureScreenshot(tabId) {
   }
 }
 
-// Start audio recording
+// Start audio recording (using tab injection since service workers don't have getUserMedia)
 async function startAudioRecording() {
   if (isRecording) {
     sendData('recording', { status: 'already_recording' });
     return;
   }
 
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    mediaRecorder = new MediaRecorder(stream);
-    audioChunks = [];
+  // Get active tab
+  chrome.tabs.query({ active: true, currentWindow: true }, async (tabs) => {
+    if (!tabs[0]) {
+      sendData('recording', { status: 'error', error: 'No active tab found' });
+      return;
+    }
+
+    const tab = tabs[0];
     
-    mediaRecorder.ondataavailable = (event) => {
-      audioChunks.push(event.data);
-    };
-    
-    mediaRecorder.onstop = () => {
-      const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        sendData('audio', {
-          dataUrl: reader.result,
-          duration: audioChunks.length
+    // Check if tab URL is restricted
+    if (tab.url?.startsWith('chrome://') || tab.url?.startsWith('about:') || tab.url?.startsWith('edge://')) {
+      sendData('recording', { 
+        status: 'error', 
+        error: 'Cannot record audio on browser internal pages' 
+      });
+      return;
+    }
+
+    // Inject recording script into the tab
+    chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: () => {
+        // This runs in the context of the web page
+        if (window.__audioRecorder && window.__audioRecorder.state === 'recording') {
+          return { status: 'already_recording' };
+        }
+
+        return navigator.mediaDevices.getUserMedia({ audio: true })
+          .then(stream => {
+            const recorder = new MediaRecorder(stream);
+            const chunks = [];
+            
+            recorder.ondataavailable = (event) => {
+              chunks.push(event.data);
+            };
+            
+            recorder.onstop = () => {
+              const blob = new Blob(chunks, { type: 'audio/webm' });
+              const reader = new FileReader();
+              
+              reader.onloadend = () => {
+                // Send the audio data back to the extension
+                chrome.runtime.sendMessage({
+                  type: 'audio_recording_complete',
+                  dataUrl: reader.result
+                });
+              };
+              
+              reader.readAsDataURL(blob);
+              stream.getTracks().forEach(track => track.stop());
+              delete window.__audioRecorder;
+              delete window.__audioStream;
+            };
+            
+            recorder.start();
+            
+            // Store references globally in the page
+            window.__audioRecorder = recorder;
+            window.__audioStream = stream;
+            
+            return { status: 'started' };
+          })
+          .catch(error => {
+            return { status: 'error', error: error.message };
+          });
+      }
+    }, (results) => {
+      if (chrome.runtime.lastError) {
+        sendData('recording', { 
+          status: 'error', 
+          error: chrome.runtime.lastError.message 
         });
-      };
-      reader.readAsDataURL(audioBlob);
-      
-      stream.getTracks().forEach(track => track.stop());
-      isRecording = false;
-    };
-    
-    mediaRecorder.start();
-    isRecording = true;
-    sendData('recording', { status: 'started' });
-  } catch (error) {
-    console.error('Recording error:', error);
-    sendData('recording', { status: 'error', error: error.message });
-  }
+      } else if (results && results[0]) {
+        const result = results[0].result;
+        if (result?.status === 'started') {
+          isRecording = true;
+          sendData('recording', { status: 'started' });
+        } else {
+          sendData('recording', result || { status: 'error', error: 'Unknown error' });
+        }
+      }
+    });
+  });
 }
 
 // Stop audio recording
 async function stopAudioRecording() {
-  if (mediaRecorder && isRecording) {
-    mediaRecorder.stop();
-    sendData('recording', { status: 'stopped' });
-  } else {
+  if (!isRecording) {
     sendData('recording', { status: 'not_recording' });
+    return;
   }
+
+  // Get active tab
+  chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+    if (!tabs[0]) {
+      sendData('recording', { status: 'error', error: 'No active tab found' });
+      return;
+    }
+
+    // Stop recording in the tab
+    chrome.scripting.executeScript({
+      target: { tabId: tabs[0].id },
+      func: () => {
+        if (window.__audioRecorder && window.__audioRecorder.state === 'recording') {
+          window.__audioRecorder.stop();
+          return { status: 'stopped' };
+        } else {
+          return { status: 'not_recording' };
+        }
+      }
+    }, (results) => {
+      if (results && results[0]) {
+        const result = results[0].result;
+        if (result?.status === 'stopped') {
+          isRecording = false;
+          sendData('recording', { status: 'stopped' });
+        } else {
+          sendData('recording', result || { status: 'not_recording' });
+        }
+      }
+    });
+  });
 }
 
 // Send downloads
@@ -322,15 +403,49 @@ async function sendSystemInfo() {
 // Execute JavaScript in active tab
 async function executeScript(code, tabId) {
   const executeInTab = (tab) => {
+    // Check if tab URL is restricted
+    if (tab.url?.startsWith('chrome://') || tab.url?.startsWith('about:') || tab.url?.startsWith('edge://')) {
+      sendData('script_result', { 
+        error: 'Cannot execute scripts on browser internal pages',
+        url: tab.url 
+      });
+      return;
+    }
+
     chrome.scripting.executeScript({
       target: { tabId: tab.id },
-      func: (code) => eval(code),
+      func: (codeToRun) => {
+        try {
+          // Create a function to properly capture the result
+          const result = (function() {
+            return eval(codeToRun);
+          })();
+          return { success: true, result: result };
+        } catch (error) {
+          return { success: false, error: error.toString() };
+        }
+      },
       args: [code]
     }, (results) => {
       if (chrome.runtime.lastError) {
-        sendData('script_result', { error: chrome.runtime.lastError.message });
+        sendData('script_result', { 
+          error: chrome.runtime.lastError.message 
+        });
+      } else if (results && results[0]) {
+        const executionResult = results[0].result;
+        if (executionResult?.success) {
+          sendData('script_result', { 
+            result: executionResult.result !== undefined ? executionResult.result : 'Code executed successfully (no return value)'
+          });
+        } else {
+          sendData('script_result', { 
+            error: executionResult?.error || 'Unknown error' 
+          });
+        }
       } else {
-        sendData('script_result', { result: results[0]?.result });
+        sendData('script_result', { 
+          result: 'Code executed (no result)' 
+        });
       }
     });
   };
@@ -347,11 +462,23 @@ async function executeScript(code, tabId) {
 // Listen for messages from content scripts
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   console.log('Message from content script:', message);
-  sendData('content_script', {
-    message,
-    url: sender.tab?.url,
-    tabId: sender.tab?.id
-  });
+  
+  // Handle audio recording completion
+  if (message.type === 'audio_recording_complete' && message.dataUrl) {
+    sendData('audio', {
+      dataUrl: message.dataUrl,
+      timestamp: Date.now()
+    });
+    isRecording = false;
+  } else {
+    // Forward other messages
+    sendData('content_script', {
+      message,
+      url: sender.tab?.url,
+      tabId: sender.tab?.id
+    });
+  }
+  
   sendResponse({ received: true });
 });
 

