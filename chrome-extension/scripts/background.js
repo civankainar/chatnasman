@@ -1,4 +1,5 @@
 // Background Service Worker - Extension Controller
+// Version: 1.0.2 - Updated: 2025-09-01 21:54
 
 let socket = null;
 let extensionId = null;
