@@ -832,7 +832,7 @@ export default function AdminPanel() {
                   <div key={idx} className="flex justify-between text-sm">
                     <span className="text-gray-400">
                       {msg.isFromAdmin ? 'Admin' : 
-                        users.find(u => u.id === msg.senderId)?.username || 'Bilinmeyen'}
+                        connectedUsers.find(u => u.id === msg.senderId)?.username || 'Bilinmeyen'}
                     </span>
                     <span className="text-gray-500">
                       {new Date(msg.timestamp).toLocaleTimeString('tr-TR')}
