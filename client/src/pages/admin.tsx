@@ -171,10 +171,11 @@ export default function AdminPanel() {
   }, []);
 
   useEffect(() => {
-    if (isAuthenticated === false) return;
+    if (!isAuthenticated) return;
     
     const socketConnection = io({
-      path: "/socket.io"
+      path: "/socket.io",
+      withCredentials: true
     });
 
     socketConnection.emit('joinAdmin');

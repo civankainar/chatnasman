@@ -137,7 +137,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Integrate session middleware with Socket.IO
   io.use((socket, next) => {
-    sessionMiddleware(socket.request as any, {} as any, next as any);
+    const req = socket.request as any;
+    const res = {
+      getHeader() { return; },
+      setHeader() { return; },
+      removeHeader() { return; }
+    };
+    sessionMiddleware(req, res as any, next as any);
   });
 
   // Store admin socket reference
