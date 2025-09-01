@@ -76,7 +76,9 @@ export default function ExtensionsAdmin() {
     });
 
     newSocket.on('extension_data', (data: BrowserData) => {
+      console.log('[ADMIN] Received extension data:', data);
       setBrowserData(prev => [data, ...prev].slice(0, 100)); // Keep last 100 items
+      setCommandResult(JSON.stringify(data.data, null, 2)); // Also show in results tab
     });
 
     newSocket.on('command_result', (data: any) => {

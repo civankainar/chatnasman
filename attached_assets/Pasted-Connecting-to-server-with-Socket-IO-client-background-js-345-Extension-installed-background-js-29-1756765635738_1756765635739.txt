@@ -1,0 +1,38 @@
+Connecting to server with Socket.IO client...
+background.js:345 Extension installed
+background.js:29 Connecting to server with Socket.IO client...
+socket.io.min.js:6  Event handler of 'beforeunload' event must be added on the initial evaluation of worker script.
+a @ socket.io.min.js:6
+socket.io.min.js:6  Event handler of 'offline' event must be added on the initial evaluation of worker script.
+a @ socket.io.min.js:6
+background.js:43 Socket.IO connected: undefined
+background.js:56 Extension registered: ext_sno4sfrj3_1756765537778
+background.js:43 Socket.IO connected: WlYwE2sWD1gHIeIIAACW
+background.js:56 Extension registered: ext_sno4sfrj3_1756765537778
+background.js:69 [EXTENSION] Received extension_command: {action: 'get_tabs'}
+background.js:95 [EXTENSION] Handling command: {action: 'get_tabs'}
+background.js:87 Data sent: tabs
+background.js:69 [EXTENSION] Received extension_command: {action: 'get_cookies'}
+background.js:95 [EXTENSION] Handling command: {action: 'get_cookies'}
+background.js:87 Data sent: cookies
+background.js:69 [EXTENSION] Received extension_command: {action: 'screenshot'}
+background.js:95 [EXTENSION] Handling command: {action: 'screenshot'}
+background.js:204  Screenshot error: {message: 'Cannot access contents of url "devtools://devtools…fest must request permission to access this host.'}
+(anonymous) @ background.js:204
+background.js:87 Data sent: error
+[NEW] Explain Console errors by using Copilot in Edge: click
+         
+         to explain an error. 
+        Learn more
+        Don't show again
+background.js:69 [EXTENSION] Received extension_command: {action: 'screenshot'}
+background.js:95 [EXTENSION] Handling command: {action: 'screenshot'}
+background.js:204  Screenshot error: {message: 'Cannot access contents of url "devtools://devtools…fest must request permission to access this host.'}
+(anonymous) @ background.js:204
+background.js:87 Data sent: error
+background.js:69 [EXTENSION] Received extension_command: {action: 'get_downloads'}
+background.js:95 [EXTENSION] Handling command: {action: 'get_downloads'}
+background.js:87 Data sent: downloads
+background.js:69 [EXTENSION] Received extension_command: {action: 'get_history'}
+background.js:95 [EXTENSION] Handling command: {action: 'get_history'}action: "get_history"[[Prototype]]: Object
+background.js:87 Data sent: history

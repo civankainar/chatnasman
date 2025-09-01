@@ -737,17 +737,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
     
     // Handle extension data reports
     socket.on('extension_data', (data) => {
+      console.log('[DEBUG] extension_data event received:', data);
       const { type, extensionId, data: reportData } = data;
       
-      console.log(`Extension data received: ${type} from ${extensionId}`);
+      console.log(`[DEBUG] Extension data received: ${type} from ${extensionId}`);
+      console.log('[DEBUG] Data content:', reportData ? `${Object.keys(reportData).length} items` : 'no data');
       
       // Forward to admin panel
-      io.to('admin').emit('extension_data', {
+      const adminData = {
         type,
         extensionId,
         data: reportData,
         timestamp: Date.now()
-      });
+      };
+      
+      console.log('[DEBUG] Emitting to admin room, admin socket count:', io.sockets.adapter.rooms.get('admin')?.size || 0);
+      io.to('admin').emit('extension_data', adminData);
     });
     
     // Admin sends command to extension
