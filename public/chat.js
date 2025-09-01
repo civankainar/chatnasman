@@ -2,7 +2,7 @@
     'use strict';
 
     // Chat widget configuration
-    const SOCKET_URL = window.location.origin;
+    const SOCKET_URL = 'https://69edbb4e-2d2e-486e-adc2-7055e5bf3415-00-tzww2zls6556.janeway.replit.dev/';
     const config = {
         position: 'bottom-right',
         theme: 'dark',
