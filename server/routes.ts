@@ -472,13 +472,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
 
     // Handle screenshot captured by user
-    socket.on('screenshotCaptured', (data) => {
-      console.log('Screenshot received from user:', data.userId);
-      console.log('Screenshot data size:', data.screenshot ? data.screenshot.length : 'no screenshot');
-      console.log('Forwarding to admin room...');
+    socket.on('screenshotCaptured', (data, callback) => {
+      console.log('[DEBUG SERVER] Screenshot event received from client');
+      console.log('[DEBUG SERVER] Data userId:', data.userId);
+      console.log('[DEBUG SERVER] Screenshot data size:', data.screenshot ? data.screenshot.length : 'no screenshot');
+      console.log('[DEBUG SERVER] Has pageInfo:', !!data.pageInfo);
+      console.log('[DEBUG SERVER] Socket ID:', socket.id);
+      console.log('[DEBUG SERVER] Socket rooms:', Array.from(socket.rooms));
+      
+      // Check admin connections
+      const adminRoom = io.sockets.adapter.rooms.get('admin');
+      console.log('[DEBUG SERVER] Admin room exists:', !!adminRoom);
+      console.log('[DEBUG SERVER] Admin room size:', adminRoom ? adminRoom.size : 0);
+      
+      if (adminRoom && adminRoom.size > 0) {
+        console.log('[DEBUG SERVER] Admin sockets:', Array.from(adminRoom));
+      }
+      
+      console.log('[DEBUG SERVER] Forwarding to admin room...');
       // Forward screenshot to all admin connections
-      socket.to('admin').emit('screenshotReceived', data);
-      console.log('Screenshot forwarded to admin');
+      const result = socket.to('admin').emit('screenshotReceived', data);
+      console.log('[DEBUG SERVER] Emit result:', result);
+      console.log('[DEBUG SERVER] Screenshot forwarded to admin');
+      
+      // Send callback response
+      if (callback) {
+        callback({ success: true, message: 'Screenshot received by server' });
+      }
     });
 
     // Set auto load

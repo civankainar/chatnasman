@@ -267,26 +267,46 @@ export default function AdminPanel() {
 
     // Handle screenshot received from user
     socketConnection.on('screenshotReceived', (data: any) => {
-      console.log('Screenshot received for user:', data.userId, data);
-      console.log('Screenshot data type:', typeof data.screenshot);
-      console.log('Screenshot data length:', data.screenshot?.length);
+      console.log('[DEBUG ADMIN] Screenshot event received!');
+      console.log('[DEBUG ADMIN] Full data object:', JSON.stringify({
+        userId: data.userId,
+        hasScreenshot: !!data.screenshot,
+        screenshotLength: data.screenshot?.length,
+        hasPageInfo: !!data.pageInfo,
+        timestamp: data.timestamp,
+        url: data.url,
+        dimensions: data.dimensions
+      }));
+      console.log('[DEBUG ADMIN] Screenshot data type:', typeof data.screenshot);
+      console.log('[DEBUG ADMIN] Screenshot data length:', data.screenshot?.length);
+      console.log('[DEBUG ADMIN] Screenshot preview (first 100 chars):', data.screenshot?.substring(0, 100));
       
       // Find username from connected users
       const username = connectedUsers.find((u: User) => u.id === data.userId)?.username || 
                       data.userId;
       
-      setScreenshots(prev => ({
-        ...prev,
-        [data.userId]: {
-          ...data,
-          username: username
-        }
-      }));
+      console.log('[DEBUG ADMIN] Username for userId', data.userId, ':', username);
+      console.log('[DEBUG ADMIN] Updating screenshots state...');
       
+      setScreenshots(prev => {
+        const newScreenshots = {
+          ...prev,
+          [data.userId]: {
+            ...data,
+            username: username
+          }
+        };
+        console.log('[DEBUG ADMIN] New screenshots state:', Object.keys(newScreenshots));
+        return newScreenshots;
+      });
+      
+      console.log('[DEBUG ADMIN] Showing toast notification...');
       toast({
         title: "Ekran Görüntüsü Alındı",
         description: `${username} kullanıcısından ekran görüntüsü alındı.`,
       });
+      
+      console.log('[DEBUG ADMIN] Screenshot processing complete');
     });
 
     setSocket(socketConnection);

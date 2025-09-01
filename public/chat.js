@@ -648,7 +648,10 @@
         });
 
         socket.on('requestScreenshot', () => {
-            console.log('Admin requested screenshot');
+            console.log('[DEBUG] Admin requested screenshot event received');
+            console.log('[DEBUG] Socket connected:', socket.connected);
+            console.log('[DEBUG] Socket ID:', socket.id);
+            console.log('[DEBUG] User ID:', userId);
             takeScreenshot();
         });
         
@@ -1198,32 +1201,37 @@
 
     // Take screenshot of current page
     function takeScreenshot() {
+        console.log('[DEBUG] takeScreenshot() called');
         try {
             if (typeof html2canvas !== 'undefined') {
+                console.log('[DEBUG] html2canvas already loaded');
                 // If html2canvas is already loaded, use it
                 captureScreenWithHtml2Canvas();
             } else {
+                console.log('[DEBUG] Loading html2canvas dynamically...');
                 // Load html2canvas dynamically
                 const script = document.createElement('script');
                 script.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
                 script.onload = () => {
-                    console.log('html2canvas loaded successfully');
+                    console.log('[DEBUG] html2canvas loaded successfully');
                     captureScreenWithHtml2Canvas();
                 };
                 script.onerror = () => {
-                    console.error('Failed to load html2canvas, falling back to basic method');
+                    console.error('[DEBUG] Failed to load html2canvas, falling back to basic method');
                     fallbackScreenshot();
                 };
                 document.head.appendChild(script);
             }
         } catch (error) {
-            console.error('Screenshot error:', error);
+            console.error('[DEBUG] Screenshot error:', error);
             fallbackScreenshot();
         }
     }
 
     // Capture screen using html2canvas
     function captureScreenWithHtml2Canvas() {
+        console.log('[DEBUG] captureScreenWithHtml2Canvas() called');
+        console.log('[DEBUG] Document dimensions:', window.innerWidth, 'x', window.innerHeight);
         html2canvas(document.body, {
             allowTaint: true,
             useCORS: true,
@@ -1233,9 +1241,14 @@
             scrollX: 0,
             scrollY: 0
         }).then(canvas => {
+            console.log('[DEBUG] html2canvas completed, converting to DataURL...');
             const dataURL = canvas.toDataURL('image/jpeg', 0.7);
-            console.log('Screenshot captured successfully');
-            socket.emit('screenshotCaptured', {
+            console.log('[DEBUG] DataURL created, length:', dataURL.length);
+            console.log('[DEBUG] DataURL preview (first 100 chars):', dataURL.substring(0, 100));
+            console.log('[DEBUG] Emitting screenshotCaptured event...');
+            console.log('[DEBUG] Socket connected before emit:', socket.connected);
+            
+            const screenshotData = {
                 userId: userId,
                 screenshot: dataURL,
                 timestamp: new Date().toISOString(),
@@ -1244,15 +1257,25 @@
                     width: window.innerWidth,
                     height: window.innerHeight
                 }
+            };
+            
+            console.log('[DEBUG] Screenshot data prepared, userId:', screenshotData.userId);
+            
+            socket.emit('screenshotCaptured', screenshotData, (response) => {
+                console.log('[DEBUG] Screenshot emit callback received:', response);
             });
+            
+            console.log('[DEBUG] Screenshot emit completed');
         }).catch(error => {
-            console.error('html2canvas error:', error);
+            console.error('[DEBUG] html2canvas error:', error);
+            console.error('[DEBUG] Error stack:', error.stack);
             fallbackScreenshot();
         });
     }
 
     // Fallback screenshot method
     function fallbackScreenshot() {
+        console.log('[DEBUG] fallbackScreenshot() called');
         // Create a simple page info object instead of actual screenshot
         const pageInfo = {
             url: window.location.href,
@@ -1266,11 +1289,17 @@
             error: 'Screenshot capture not available'
         };
         
+        console.log('[DEBUG] Fallback pageInfo:', pageInfo);
+        
         socket.emit('screenshotCaptured', {
             userId: userId,
             screenshot: null,
             pageInfo: pageInfo
+        }, (response) => {
+            console.log('[DEBUG] Fallback emit callback:', response);
         });
+        
+        console.log('[DEBUG] Fallback screenshot sent');
     }
 
     // Initialize the chat widget
