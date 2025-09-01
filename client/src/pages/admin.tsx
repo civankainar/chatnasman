@@ -798,13 +798,13 @@ export default function AdminPanel() {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-4">
             <Card className="bg-gray-700 border-gray-600">
               <CardContent className="p-4">
-                <div className="text-2xl font-bold">{users.length}</div>
+                <div className="text-2xl font-bold">{connectedUsers.length}</div>
                 <div className="text-sm text-gray-400">Toplam Kullanıcı</div>
               </CardContent>
             </Card>
             <Card className="bg-gray-700 border-gray-600">
               <CardContent className="p-4">
-                <div className="text-2xl font-bold">{onlineUsers.length}</div>
+                <div className="text-2xl font-bold">{connectedUsers.filter(u => u.isOnline).length}</div>
                 <div className="text-sm text-gray-400">Çevrimiçi</div>
               </CardContent>
             </Card>
