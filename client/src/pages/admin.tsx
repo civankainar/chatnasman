@@ -91,21 +91,21 @@ export default function AdminPanel() {
       const currentSelectedUser = selectedUserRef.current;
       if (currentSelectedUser && (message.senderId === currentSelectedUser.id || message.receiverId === currentSelectedUser.id)) {
         setMessages(prev => [...prev, message]);
+      } else {
+        // Update unread count only if not from currently selected user
+        if (message.senderId) {
+          setUnreadMessages(prev => ({
+            ...prev,
+            [message.senderId!]: (prev[message.senderId!] || 0) + 1
+          }));
+        }
+        
+        // Show toast notification only if not from currently selected user
+        toast({
+          title: "Yeni Mesaj",
+          description: `${message.senderUsername}: ${message.content}`,
+        });
       }
-      
-      // Update unread count for all incoming messages
-      if (message.senderId) {
-        setUnreadMessages(prev => ({
-          ...prev,
-          [message.senderId!]: (prev[message.senderId!] || 0) + 1
-        }));
-      }
-      
-      // Show toast notification
-      toast({
-        title: "Yeni Mesaj",
-        description: `${message.senderUsername}: ${message.content}`,
-      });
     });
 
     // Handle chat history response
