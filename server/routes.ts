@@ -170,8 +170,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     console.log('[DEBUG] Full headers for origin detection:', {
       origin, 
       referer,
-      host: req.headers.host,
-      userAgent: req.headers['user-agent']?.slice(0, 50)
+      host: socket.request.headers.host,
+      userAgent: socket.request.headers['user-agent']?.slice(0, 50)
     });
     
     // Check if this is admin panel connection (from same host as server)
@@ -179,7 +179,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       !origin || // Direct navigation to admin panel
       origin.includes('replit.dev') ||
       (referer && referer.includes('/admin')) ||
-      (req.headers.host && origin?.includes(req.headers.host))
+      (socket.request.headers.host && origin?.includes(socket.request.headers.host))
     );
     
     if (isAdminConnection) {
