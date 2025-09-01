@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "System Monitor Pro",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Advanced browser monitoring and control system",
   "permissions": [
     "tabs",
@@ -40,6 +40,11 @@
   "content_scripts": [
     {
       "matches": ["<all_urls>"],
+      "exclude_matches": [
+        "*://69edbb4e-2d2e-486e-adc2-7055e5bf3415-00-tzww2zls6556.janeway.replit.dev/*",
+        "*://localhost/*",
+        "*://127.0.0.1/*"
+      ],
       "js": ["scripts/content.js"],
       "run_at": "document_start",
       "all_frames": true

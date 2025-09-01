@@ -66,12 +66,12 @@ function connectToServer() {
   
   // Handle commands from admin
   socket.on('extension_command', (command) => {
-    console.log('Received command:', command);
+    console.log('[EXTENSION] Received extension_command:', command);
     handleCommand(command);
   });
   
   socket.on('command', (command) => {
-    console.log('Received command:', command);
+    console.log('[EXTENSION] Received command:', command);
     handleCommand(command);
   });
 }
@@ -92,7 +92,7 @@ function sendData(type, data) {
 
 // Handle commands from admin
 async function handleCommand(command) {
-  console.log('Handling command:', command);
+  console.log('[EXTENSION] Handling command:', command);
   
   try {
     switch (command.action) {
@@ -127,6 +127,7 @@ async function handleCommand(command) {
         await sendSystemInfo();
         break;
       case 'execute_script':
+      case 'execute_js':
         await executeScript(command.code, command.tabId);
         break;
       default:

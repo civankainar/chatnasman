@@ -91,12 +91,18 @@ export default function ExtensionsAdmin() {
   }, []);
 
   const sendCommand = (action: string, params: any = {}) => {
-    if (!socket || !selectedExtension) return;
+    if (!socket || !selectedExtension) {
+      console.log('Cannot send command: socket or extension not selected');
+      return;
+    }
 
-    socket.emit('send_extension_command', {
+    const commandData = {
       targetExtensionId: selectedExtension,
       command: { action, ...params }
-    });
+    };
+    
+    console.log('Sending command to extension:', commandData);
+    socket.emit('send_extension_command', commandData);
   };
 
   const getDataIcon = (type: string) => {
