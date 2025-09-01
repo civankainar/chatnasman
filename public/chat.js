@@ -288,10 +288,10 @@
                                     </svg>
                                 </div>
                                 <div>
-                                    <div style="color: white; font-weight: 600; font-size: 16px;">Canlı Destek</div>
-                                    <div style="color: rgba(255,255,255,0.9); font-size: 13px; display: flex; align-items: center; gap: 6px;">
+                                    <div style="color: white; font-weight: 600; font-size: 16px;">Rastgele Chat</div>
+                                    <div style="color: rgba(255,255,255,0.9); font-size: 13px; display: flex; align-items: center; gap: 6px;" class="status-text-container">
                                         <div style="width: 8px; height: 8px; background: #4ade80; border-radius: 50%; animation: pulse 2s infinite;"></div>
-                                        Online
+                                        <span class="status-text">Eşleşme aranıyor...</span>
                                     </div>
                                 </div>
                             </div>
@@ -312,7 +312,7 @@
                                 id="widget-message-input"
                                 type="text"
                                 style="flex: 1; border: none; outline: none; background: transparent; padding: 12px 16px; font-size: 14px; color: hsl(0, 0%, 20%);"
-                                placeholder="Mesajınızı yazın..."
+                                placeholder="Karşındakine mesaj yaz..."
                                 class="message-input"
                             />
                             <button id="widget-send" class="send-button">
@@ -325,6 +325,25 @@
                     </div>
                 </div>
             </div>
+            <!-- Info Bubble -->
+            <div id="info-bubble" style="position: absolute; bottom: 70px; right: 0; background: rgba(0,0,0,0.8); color: white; padding: 8px 12px; border-radius: 20px; font-size: 12px; cursor: pointer; opacity: 0.9; transition: all 0.2s; backdrop-filter: blur(10px); display: block; animation: bounceIn 0.6s ease;">
+                Bu nedir? 🤔
+            </div>
+            
+            <!-- Info Modal -->
+            <div id="info-modal" style="position: absolute; bottom: 70px; right: 0; background: white; border-radius: 12px; padding: 20px; width: 280px; box-shadow: 0 10px 40px rgba(0,0,0,0.2); display: none; border: 1px solid rgba(0,0,0,0.1);">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                    <h3 style="margin: 0; font-size: 16px; font-weight: 600; color: hsl(0, 0%, 20%);">Rastgele Chat Nedir?</h3>
+                    <button id="close-info" style="background: none; border: none; cursor: pointer; color: hsl(0, 0%, 60%); font-size: 18px;">&times;</button>
+                </div>
+                <div style="color: hsl(0, 0%, 40%); font-size: 14px; line-height: 1.5;">
+                    <p style="margin: 0 0 12px 0;">Bu sistem sizi internetteki rastgele bir kişiyle eşleştirir ve anonim olarak sohbet etmenizi sağlar.</p>
+                    <p style="margin: 0 0 12px 0;">🔒 Tamamen anonim</p>
+                    <p style="margin: 0 0 12px 0;">🌍 Dünya çapında kullanıcılar</p>
+                    <p style="margin: 0;">💬 Anlık mesajlaşma</p>
+                </div>
+            </div>
+            
             <!-- Chat Bubble -->
             <div class="chat-bubble" id="chat-bubble" style="position: relative;">
                 <svg width="24" height="24" fill="white" viewBox="0 0 24 24">
@@ -485,11 +504,17 @@
         welcomeDiv.style.marginBottom = '16px';
         welcomeDiv.innerHTML = `
             <div style="background: linear-gradient(135deg, hsl(142, 71%, 45%), hsl(142, 75%, 50%)); color: white; padding: 8px 16px; border-radius: 20px; font-size: 13px; font-weight: 500; box-shadow: 0 2px 8px rgba(0,0,0,0.1); animation: messageSlideIn 0.6s cubic-bezier(0.4, 0, 0.2, 1);">
-                🎉 Destek ekibimize bağlandınız!
+                🔍 Rastgele biriyle eşleştiniz! Merhaba deyin.
             </div>
         `;
         messagesContainer.appendChild(welcomeDiv);
         scrollToBottom();
+        
+        // Update header status to show matched
+        const statusElement = document.querySelector('.status-text');
+        if (statusElement) {
+            statusElement.textContent = 'Eşleşti!';
+        }
     }
 
     // Add message to chat
@@ -547,7 +572,7 @@
         typingDiv.innerHTML = `
             <div style="background: hsl(0, 0%, 95%); border: 1px solid hsl(0, 0%, 90%); border-radius: 18px; padding: 12px 16px; border-bottom-left-radius: 4px; animation: messageSlideIn 0.3s ease;">
                 <div style="display: flex; gap: 4px; align-items: center;">
-                    <span style="font-size: 13px; color: hsl(0, 0%, 60%); margin-right: 8px;">Yazıyor</span>
+                    <span style="font-size: 13px; color: hsl(0, 0%, 60%); margin-right: 8px;">Yabancı yazıyor</span>
                     <div style="width: 6px; height: 6px; background: hsl(214, 80%, 60%); border-radius: 50%; animation: typing 1.4s infinite ease-in-out;"></div>
                     <div style="width: 6px; height: 6px; background: hsl(214, 80%, 60%); border-radius: 50%; animation: typing 1.4s infinite ease-in-out; animation-delay: 0.2s;"></div>
                     <div style="width: 6px; height: 6px; background: hsl(214, 80%, 60%); border-radius: 50%; animation: typing 1.4s infinite ease-in-out; animation-delay: 0.4s;"></div>
@@ -719,6 +744,40 @@
                 input.click();
             });
         }
+
+        // Info bubble event listeners
+        const infoBubble = document.getElementById('info-bubble');
+        const infoModal = document.getElementById('info-modal');
+        const closeInfo = document.getElementById('close-info');
+        
+        if (infoBubble && infoModal) {
+            infoBubble.addEventListener('click', (e) => {
+                e.stopPropagation();
+                infoModal.style.display = 'block';
+                infoBubble.style.display = 'none';
+                console.log('Info modal opened');
+            });
+        }
+        
+        if (closeInfo && infoModal && infoBubble) {
+            closeInfo.addEventListener('click', (e) => {
+                e.stopPropagation();
+                infoModal.style.display = 'none';
+                infoBubble.style.display = 'block';
+                console.log('Info modal closed');
+            });
+        }
+        
+        // Click outside to close info modal
+        document.addEventListener('click', (e) => {
+            if (infoModal && infoBubble && 
+                !infoModal.contains(e.target) && 
+                !infoBubble.contains(e.target) &&
+                infoModal.style.display === 'block') {
+                infoModal.style.display = 'none';
+                infoBubble.style.display = 'block';
+            }
+        });
     }
 
     // Handle file upload

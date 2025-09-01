@@ -185,6 +185,26 @@ export default function AdminPanel() {
     }
   };
   
+  // Auto scroll to bottom when messages change
+  useEffect(() => {
+    if (isAuthenticated) {
+      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [messages, isAuthenticated]);
+
+  // Update unread count when user is selected
+  useEffect(() => {
+    if (isAuthenticated) {
+      selectedUserRef.current = selectedUser;
+      if (selectedUser) {
+        setUnreadMessages(prev => ({
+          ...prev,
+          [selectedUser.id]: 0
+        }));
+      }
+    }
+  }, [selectedUser, isAuthenticated]);
+  
   // Show login page if not authenticated
   if (isAuthenticated === false) {
     return <AdminLogin onLogin={handleLogin} />;
@@ -201,21 +221,6 @@ export default function AdminPanel() {
       </div>
     );
   }
-
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
-
-  // Update unread count when user is selected
-  useEffect(() => {
-    selectedUserRef.current = selectedUser;
-    if (selectedUser) {
-      setUnreadMessages(prev => ({
-        ...prev,
-        [selectedUser.id]: 0
-      }));
-    }
-  }, [selectedUser]);
 
   const handleUserSelect = async (user: User) => {
     setSelectedUser(user);
