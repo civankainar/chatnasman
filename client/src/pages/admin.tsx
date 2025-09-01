@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { io, Socket } from "socket.io-client";
+import { useQuery } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import AdminLogin from "./admin-login";
 import { Button } from "@/components/ui/button";
@@ -81,6 +82,28 @@ export default function AdminPanel() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const selectedUserRef = useRef<User | null>(null);
   const { toast } = useToast();
+
+  // Fetch user settings when user is selected
+  const { data: userSettings, isLoading: userSettingsLoading } = useQuery({
+    queryKey: ['userSettings', selectedUser?.id],
+    queryFn: async () => {
+      if (!selectedUser?.id) return null;
+      const response = await fetch(`/api/admin/user/${selectedUser.id}/settings`);
+      if (!response.ok) throw new Error('Failed to fetch user settings');
+      return response.json();
+    },
+    enabled: !!selectedUser?.id && !!isAuthenticated,
+  });
+
+  // Update autoLoad state when user settings are fetched
+  useEffect(() => {
+    if (selectedUser && userSettings) {
+      setAutoLoad(prev => ({
+        ...prev,
+        [selectedUser.id]: userSettings.autoLoad || false
+      }));
+    }
+  }, [selectedUser, userSettings]);
 
   // Scroll to bottom of messages
   const scrollToBottom = () => {

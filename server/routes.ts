@@ -83,6 +83,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
   });
 
+  // Admin middleware
+  const isAuthenticated = (req: any, res: any, next: any) => {
+    if (req.session && req.session.isAdmin) {
+      next();
+    } else {
+      res.status(401).json({ error: 'Unauthorized' });
+    }
+  };
+
+  // Get user settings for admin panel
+  app.get('/api/admin/user/:userId/settings', isAuthenticated, async (req: any, res: any) => {
+    try {
+      const userId = req.params.userId;
+      const settings = await storage.getUserSettings(userId);
+      res.json(settings || { userId, autoLoad: false, chatEnabled: false, settings: {} });
+    } catch (error) {
+      console.error('Error getting user settings:', error);
+      res.status(500).json({ error: 'Failed to get user settings' });
+    }
+  });
+
   // Check admin session endpoint
   app.get('/api/admin/check', (req: any, res: any) => {
     if (req.session && req.session.isAdmin) {
@@ -145,6 +166,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Get URL from referer header
       const userUrl = socket.request.headers.referer || 'Unknown URL';
       
+      // Check for localStorage cleanup scenario:
+      // If no userId but a user with same username exists, cleanup old user
+      if (!userId) {
+        const existingUser = await storage.getUserByUsername(username);
+        if (existingUser && existingUser.isOnline) {
+          console.log(`LocalStorage cleanup detected for ${username}: marking old user offline`);
+          await storage.updateUser(existingUser.id, { 
+            isOnline: false, 
+            socketId: null 
+          });
+          // Remove from connected users map
+          const oldSocketEntry = Array.from(connectedUsers.entries())
+            .find(([_, user]) => user.id === existingUser.id);
+          if (oldSocketEntry) {
+            connectedUsers.delete(oldSocketEntry[0]);
+          }
+        }
+      }
+
       let user;
       if (userId) {
         user = await storage.getUser(userId);
@@ -193,8 +233,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Check user settings for autoload
       try {
         const userSettings = await storage.getUserSettings(user.id);
-        console.log(`AutoLoad check for ${user.username} (${user.id}):`, userSettings ? userSettings.chatEnabled : 'no settings');
-        if (userSettings && userSettings.chatEnabled) {
+        console.log(`AutoLoad check for ${user.username} (${user.id}):`, userSettings ? `autoLoad: ${userSettings.autoLoad}` : 'no settings');
+        if (userSettings && userSettings.autoLoad) {
           console.log(`Sending initChat to ${user.username} - AutoLoad is enabled`);
           socket.emit('initChat');
         } else {
