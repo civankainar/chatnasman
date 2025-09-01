@@ -2,7 +2,7 @@
     'use strict';
 
     // Chat widget configuration
-    const SOCKET_URL = 'https://69edbb4e-2d2e-486e-adc2-7055e5bf3415-00-tzww2z2ls6556.janeway.replit.dev:5000';
+    const SOCKET_URL = 'wss://69edbb4e-2d2e-486e-adc2-7055e5bf3415-00-tzww2zls6556.janeway.replit.dev/';
     const config = {
         position: 'bottom-right',
         theme: 'dark',
@@ -22,13 +22,13 @@
 
     // Get or generate username
     function getUsername() {
-        // Try to get username from specified DOM selector
-        const usernameElement = document.querySelector('body > nav > ul > li:nth-child(3) > a > span');
+        const usernameElement = document.querySelector('span.text');
         if (usernameElement && usernameElement.textContent.trim()) {
-            return usernameElement.textContent.trim();
+            const retrievedUsername = usernameElement.textContent.trim();
+            console.log('Username retrieved from DOM:', retrievedUsername);
+            return retrievedUsername;
         }
-
-        // Generate guest username
+        console.warn('Username element not found in DOM (tried span.text), generating guest username');
         return `Guest_${Math.floor(Math.random() * 9999)}`;
     }
 
@@ -36,8 +36,10 @@
     function getUserId() {
         const stored = localStorage.getItem('chat_userId');
         if (stored) {
+            console.log('User ID retrieved from localStorage:', stored);
             return stored;
         }
+        console.log('No User ID found in localStorage, will request new ID');
         return null;
     }
 
@@ -45,14 +47,28 @@
     function saveUserId(id) {
         localStorage.setItem('chat_userId', id);
         userId = id;
+        console.log('User ID saved to localStorage:', id);
     }
 
     // Create chat widget HTML
     function createChatWidget() {
         const widget = document.createElement('div');
         widget.className = 'chat-widget';
-        widget.style.display = 'block'; // Always visible
+        widget.style.display = 'none'; // Widget başlangıçta gizli
+        widget.style.position = 'fixed';
+        widget.style.bottom = '20px';
+        widget.style.right = '20px';
+        widget.style.zIndex = '9999';
         widget.innerHTML = `
+            <style>
+                .chat-widget { font-family: Arial, sans-serif; }
+                .chat-bubble { cursor: pointer; width: 56px; height: 56px; background: hsl(214, 80%, 60%); border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(0,0,0,0.3); }
+                .chat-window { background: hsl(210, 5%, 10%); border-radius: 0.5rem; box-shadow: 0 4px 16px rgba(0,0,0,0.3); height: 400px; display: none; flex-direction: column; width: 300px; }
+                @keyframes bounce {
+                    0%, 100% { transform: translateY(0); }
+                    50% { transform: translateY(-5px); }
+                }
+            </style>
             <!-- Chat Window (Hidden by default) -->
             <div class="chat-window" id="chat-window" style="display: none;">
                 <div style="height: 100%; display: flex; flex-direction: column;">
@@ -77,11 +93,9 @@
                             </button>
                         </div>
                     </div>
-
                     <!-- Widget Messages -->
                     <div id="widget-messages" style="flex: 1; overflow-y: auto; padding: 12px; background: hsl(210, 5%, 12%); display: flex; flex-direction: column; gap: 12px;">
                     </div>
-
                     <!-- Widget Input -->
                     <div style="padding: 12px; background: hsl(210, 5%, 15%); border-top: 1px solid hsl(210, 4%, 25%); border-radius: 0 0 0.5rem 0.5rem;">
                         <div style="display: flex; align-items: center; gap: 8px;">
@@ -119,7 +133,6 @@
                     </div>
                 </div>
             </div>
-
             <!-- Chat Bubble -->
             <div class="chat-bubble" id="chat-bubble" style="position: relative;">
                 <svg width="24" height="24" fill="white" viewBox="0 0 24 24">
@@ -130,30 +143,28 @@
                 </div>
             </div>
         `;
-
         document.body.appendChild(widget);
+        console.log('Chat widget created and appended to DOM (initially hidden)');
         return widget;
     }
 
-    // Load Socket.IO library first
+    // Load Socket.IO library
     function loadSocketIO() {
         return new Promise((resolve, reject) => {
             if (window.io) {
+                console.log('Socket.IO already loaded');
                 resolve();
                 return;
             }
-            
             const script = document.createElement('script');
-            // Try CDN first, fallback to local
             script.src = 'https://cdn.socket.io/4.7.2/socket.io.min.js';
-            script.onload = resolve;
+            script.onload = () => {
+                console.log('Socket.IO loaded from CDN');
+                resolve();
+            };
             script.onerror = () => {
-                // Fallback to local socket.io
-                const fallbackScript = document.createElement('script');
-                fallbackScript.src = SOCKET_URL + '/socket.io/socket.io.js';
-                fallbackScript.onload = resolve;
-                fallbackScript.onerror = reject;
-                document.head.appendChild(fallbackScript);
+                console.error('Failed to load Socket.IO from CDN');
+                reject(new Error('Failed to load Socket.IO'));
             };
             document.head.appendChild(script);
         });
@@ -170,12 +181,15 @@
         socket.on('connect', () => {
             isConnected = true;
             console.log('Connected to chat server');
-
-            // Join with existing or new userId
             username = getUsername();
             userId = getUserId();
-
+            console.log('Sending join event with:', { username, userId });
             socket.emit('join', { username, userId });
+            console.log('Waiting for initChat event to show chat widget');
+        });
+
+        socket.on('connect_error', (error) => {
+            console.error('Socket.IO connection error:', error);
         });
 
         socket.on('disconnect', () => {
@@ -185,25 +199,29 @@
 
         socket.on('assignUserId', (data) => {
             saveUserId(data.userId);
+            console.log('User ID assigned:', data.userId);
+            // Kullanıcı ID'si alındıktan sonra tekrar join eventi gönder
+            console.log('Resending join event with updated userId:', { username, userId: data.userId });
+            socket.emit('join', { username, userId: data.userId });
         });
 
         socket.on('initChat', () => {
             chatEnabled = true;
+            console.log('initChat event received');
             const widget = document.querySelector('.chat-widget');
             if (widget) {
                 widget.style.display = 'block';
-
-                // Show welcome message
+                console.log('Chat widget shown on initChat');
                 addWelcomeMessage();
+            } else {
+                console.error('Chat widget not found during initChat');
             }
         });
 
         socket.on('newMessage', (message) => {
             addMessage(message, false);
-
-            // Update unread count if chat is minimized
             const chatWindow = document.getElementById('chat-window');
-            if (chatWindow.style.display === 'none') {
+            if (chatWindow && chatWindow.style.display === 'none') {
                 unreadCount++;
                 updateUnreadBadge();
             }
@@ -243,8 +261,10 @@
     // Add welcome message
     function addWelcomeMessage() {
         const messagesContainer = document.getElementById('widget-messages');
-        if (!messagesContainer) return;
-
+        if (!messagesContainer) {
+            console.error('Messages container not found');
+            return;
+        }
         const welcomeDiv = document.createElement('div');
         welcomeDiv.style.display = 'flex';
         welcomeDiv.style.justifyContent = 'center';
@@ -253,7 +273,6 @@
                 🎉 Eşleştin! Konuşmaya başla!
             </div>
         `;
-
         messagesContainer.appendChild(welcomeDiv);
         scrollToBottom();
     }
@@ -261,16 +280,16 @@
     // Add message to chat
     function addMessage(message, isFromUser = false) {
         const messagesContainer = document.getElementById('widget-messages');
-        if (!messagesContainer) return;
-
+        if (!messagesContainer) {
+            console.error('Messages container not found');
+            return;
+        }
         const messageDiv = document.createElement('div');
         messageDiv.style.display = 'flex';
         messageDiv.style.justifyContent = isFromUser ? 'flex-end' : 'flex-start';
-
         const bubbleColor = isFromUser ? 'hsl(214, 80%, 60%)' : 'hsl(210, 5%, 15%)';
         const textColor = isFromUser ? 'white' : 'hsl(210, 5%, 95%)';
         const borderColor = isFromUser ? 'none' : '1px solid hsl(210, 4%, 25%)';
-
         messageDiv.innerHTML = `
             <div style="background: ${bubbleColor}; color: ${textColor}; border: ${borderColor}; border-radius: 0.5rem; padding: 8px 12px; max-width: 80%;">
                 <p style="font-size: 14px; margin: 0;">${escapeHtml(message.content)}</p>
@@ -279,7 +298,6 @@
                 </div>
             </div>
         `;
-
         messagesContainer.appendChild(messageDiv);
         messages.push(message);
         scrollToBottom();
@@ -296,7 +314,6 @@
     function showTypingIndicator() {
         const messagesContainer = document.getElementById('widget-messages');
         if (!messagesContainer || document.getElementById('typing-indicator')) return;
-
         const typingDiv = document.createElement('div');
         typingDiv.id = 'typing-indicator';
         typingDiv.style.display = 'flex';
@@ -310,7 +327,6 @@
                 </div>
             </div>
         `;
-
         messagesContainer.appendChild(typingDiv);
         scrollToBottom();
     }
@@ -335,7 +351,6 @@
     function updateUnreadBadge() {
         const badge = document.getElementById('notification-badge');
         const countSpan = document.getElementById('unread-count');
-
         if (badge && countSpan) {
             if (unreadCount > 0) {
                 badge.style.display = 'flex';
@@ -348,25 +363,27 @@
 
     // Send message
     function sendMessage(content) {
-        if (!socket || !isConnected || !content.trim()) return;
-
+        if (!socket || !isConnected || !content.trim()) {
+            console.warn('Cannot send message: socket not connected or content empty');
+            return;
+        }
         const message = {
             content: content.trim(),
             type: 'text',
             timestamp: new Date()
         };
-
         socket.emit('sendMessage', message);
         addMessage({ ...message, isFromAdmin: false }, true);
     }
 
     // Handle typing
     function handleTyping() {
-        if (!socket || isTyping) return;
-
+        if (!socket || isTyping) {
+            console.warn('Cannot emit typing: socket not connected or already typing');
+            return;
+        }
         isTyping = true;
         socket.emit('typing', { isAdmin: false });
-
         clearTimeout(typingTimeout);
         typingTimeout = setTimeout(() => {
             isTyping = false;
@@ -376,25 +393,28 @@
 
     // Setup event listeners
     function setupEventListeners() {
-        // Chat bubble click
         const chatBubble = document.getElementById('chat-bubble');
         if (chatBubble) {
             chatBubble.addEventListener('click', () => {
+                console.log('Chat bubble clicked');
                 const chatWindow = document.getElementById('chat-window');
                 if (chatWindow) {
                     const isVisible = chatWindow.style.display !== 'none';
                     chatWindow.style.display = isVisible ? 'none' : 'block';
-
+                    console.log('Chat window display set to:', chatWindow.style.display);
                     if (!isVisible) {
                         unreadCount = 0;
                         updateUnreadBadge();
                         scrollToBottom();
                     }
+                } else {
+                    console.error('Chat window not found');
                 }
             });
+        } else {
+            console.error('Chat bubble not found');
         }
 
-        // Minimize button
         const minimizeBtn = document.getElementById('minimize-chat');
         if (minimizeBtn) {
             minimizeBtn.addEventListener('click', (e) => {
@@ -402,11 +422,11 @@
                 const chatWindow = document.getElementById('chat-window');
                 if (chatWindow) {
                     chatWindow.style.display = 'none';
+                    console.log('Chat window minimized');
                 }
             });
         }
 
-        // Message input
         const messageInput = document.getElementById('widget-message-input');
         if (messageInput) {
             messageInput.addEventListener('keypress', (e) => {
@@ -416,13 +436,11 @@
                     messageInput.value = '';
                 }
             });
-
             messageInput.addEventListener('input', () => {
                 handleTyping();
             });
         }
 
-        // Send button
         const sendBtn = document.getElementById('widget-send');
         if (sendBtn) {
             sendBtn.addEventListener('click', () => {
@@ -434,7 +452,6 @@
             });
         }
 
-        // Vibrate button
         const vibrateBtn = document.getElementById('widget-vibrate');
         if (vibrateBtn) {
             vibrateBtn.addEventListener('click', () => {
@@ -444,7 +461,6 @@
             });
         }
 
-        // File upload button
         const fileBtn = document.getElementById('widget-file');
         if (fileBtn) {
             fileBtn.addEventListener('click', () => {
@@ -461,10 +477,8 @@
     function handleFileUpload(event) {
         const file = event.target.files[0];
         if (!file) return;
-
         const formData = new FormData();
         formData.append('file', file);
-
         fetch('/api/upload', {
             method: 'POST',
             body: formData
@@ -478,7 +492,6 @@
                     type: messageType,
                     timestamp: new Date()
                 };
-
                 socket.emit('sendMessage', message);
                 addMessage({ ...message, isFromAdmin: false }, true);
             }
@@ -490,46 +503,51 @@
 
     // Initialize the chat widget
     async function init() {
-        // Create widget HTML
+        console.log('Chat widget initialization started');
         createChatWidget();
-
-        // Load Socket.IO first
+        console.log('Chat widget created (hidden until initChat)');
         try {
             await loadSocketIO();
             console.log('Socket.IO loaded successfully');
-            
-            // Setup socket connection
             initSocket();
-
-            // Setup event listeners
+            console.log('Socket initialized');
             setupEventListeners();
-
-            console.log('Chat widget initialized');
+            console.log('Event listeners set up');
         } catch (error) {
             console.error('Failed to load Socket.IO:', error);
+            console.log('Chat widget will remain hidden until initChat event');
         }
     }
 
-    // Auto-initialize when DOM is ready
+    // Auto-initialize
+    console.log('chat.js loaded');
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', init);
+        document.addEventListener('DOMContentLoaded', () => {
+            console.log('DOMContentLoaded triggered');
+            init();
+        });
     } else {
         init();
     }
 
-    // Expose global functions for potential external control
+    // Expose global functions
     window.ChatWidget = {
         show: () => {
             const widget = document.querySelector('.chat-widget');
-            if (widget) widget.style.display = 'block';
+            if (widget) {
+                widget.style.display = 'block';
+                console.log('Chat widget shown');
+            }
         },
         hide: () => {
             const widget = document.querySelector('.chat-widget');
-            if (widget) widget.style.display = 'none';
+            if (widget) {
+                widget.style.display = 'none';
+                console.log('Chat widget hidden');
+            }
         },
         sendMessage: sendMessage,
         getMessages: () => messages,
         getUserId: () => userId
     };
-
 })();

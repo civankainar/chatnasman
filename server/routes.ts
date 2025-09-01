@@ -89,10 +89,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       connectedUsers.set(socket.id, user);
       
       // Update admin with new user list
-      if (adminSocket) {
-        const users = await storage.getAllUsers();
-        adminSocket.emit('connectedUsers', users.filter(u => u.isOnline));
-      }
+      const users = await storage.getAllUsers();
+      io.emit('connectedUsers', users.filter(u => u.isOnline));
       
       console.log(`User joined: ${user.username} (${user.id})`);
     });
@@ -313,10 +311,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         connectedUsers.delete(socket.id);
         
         // Update admin with new user list
-        if (adminSocket) {
-          const users = await storage.getAllUsers();
-          adminSocket.emit('connectedUsers', users.filter(u => u.isOnline));
-        }
+        const users = await storage.getAllUsers();
+        io.emit('connectedUsers', users.filter(u => u.isOnline));
         
         console.log(`User disconnected: ${user.username}`);
       }
