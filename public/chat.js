@@ -89,72 +89,236 @@
         widget.style.zIndex = '9999';
         widget.innerHTML = `
             <style>
-                .chat-widget { font-family: Arial, sans-serif; }
-                .chat-bubble { cursor: pointer; width: 56px; height: 56px; background: hsl(214, 80%, 60%); border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(0,0,0,0.3); }
-                .chat-window { background: hsl(210, 5%, 10%); border-radius: 0.5rem; box-shadow: 0 4px 16px rgba(0,0,0,0.3); height: 400px; display: none; flex-direction: column; width: 300px; }
+                .chat-widget { 
+                    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', sans-serif; 
+                }
+                .chat-bubble { 
+                    cursor: pointer; 
+                    width: 60px; 
+                    height: 60px; 
+                    background: linear-gradient(135deg, hsl(214, 80%, 60%), hsl(142, 71%, 45%)); 
+                    border-radius: 50%; 
+                    display: flex; 
+                    align-items: center; 
+                    justify-content: center; 
+                    box-shadow: 0 4px 20px rgba(0,0,0,0.25); 
+                    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+                    position: relative;
+                    overflow: hidden;
+                }
+                .chat-bubble:hover { 
+                    transform: scale(1.1); 
+                    box-shadow: 0 8px 25px rgba(0,0,0,0.3); 
+                }
+                .chat-bubble:active { 
+                    transform: scale(0.95); 
+                }
+                .chat-bubble::before {
+                    content: '';
+                    position: absolute;
+                    top: 0;
+                    left: -100%;
+                    width: 100%;
+                    height: 100%;
+                    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+                    transition: left 0.6s;
+                }
+                .chat-bubble:hover::before {
+                    left: 100%;
+                }
+                .chat-window { 
+                    background: white; 
+                    border-radius: 16px; 
+                    box-shadow: 0 10px 40px rgba(0,0,0,0.15); 
+                    height: 500px; 
+                    display: none; 
+                    flex-direction: column; 
+                    width: 350px; 
+                    border: 1px solid rgba(0,0,0,0.1);
+                    transform: translateY(20px) scale(0.95);
+                    opacity: 0;
+                    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+                    overflow: hidden;
+                }
+                .chat-window.show {
+                    transform: translateY(0) scale(1);
+                    opacity: 1;
+                }
+                .message-bubble {
+                    max-width: 80%;
+                    padding: 12px 16px;
+                    border-radius: 18px;
+                    margin: 4px 0;
+                    position: relative;
+                    word-wrap: break-word;
+                    animation: messageSlideIn 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+                }
+                .message-user {
+                    background: linear-gradient(135deg, hsl(214, 80%, 60%), hsl(214, 75%, 65%));
+                    color: white;
+                    align-self: flex-end;
+                    border-bottom-right-radius: 4px;
+                }
+                .message-admin {
+                    background: hsl(0, 0%, 95%);
+                    color: hsl(0, 0%, 20%);
+                    align-self: flex-start;
+                    border-bottom-left-radius: 4px;
+                    border: 1px solid hsl(0, 0%, 90%);
+                }
+                .input-container {
+                    background: hsl(0, 0%, 98%);
+                    border: 2px solid hsl(0, 0%, 90%);
+                    border-radius: 25px;
+                    padding: 4px;
+                    display: flex;
+                    align-items: center;
+                    gap: 8px;
+                    transition: border-color 0.2s ease;
+                }
+                .input-container:focus-within {
+                    border-color: hsl(214, 80%, 60%);
+                }
+                .message-input {
+                    flex: 1;
+                    border: none;
+                    outline: none;
+                    background: transparent;
+                    padding: 12px 16px;
+                    font-size: 14px;
+                    color: hsl(0, 0%, 20%);
+                }
+                .message-input::placeholder {
+                    color: hsl(0, 0%, 60%);
+                }
+                .send-button {
+                    width: 40px;
+                    height: 40px;
+                    border-radius: 50%;
+                    border: none;
+                    background: linear-gradient(135deg, hsl(214, 80%, 60%), hsl(214, 75%, 65%));
+                    color: white;
+                    cursor: pointer;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+                    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+                }
+                .send-button:hover {
+                    transform: scale(1.05);
+                    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+                }
+                .send-button:active {
+                    transform: scale(0.95);
+                }
+                .send-button:disabled {
+                    opacity: 0.5;
+                    cursor: not-allowed;
+                    transform: none;
+                }
+                @keyframes messageSlideIn {
+                    from { 
+                        opacity: 0; 
+                        transform: translateY(10px) scale(0.95); 
+                    }
+                    to { 
+                        opacity: 1; 
+                        transform: translateY(0) scale(1); 
+                    }
+                }
+                @keyframes pulse {
+                    0% { transform: scale(1); }
+                    50% { transform: scale(1.1); }
+                    100% { transform: scale(1); }
+                }
+                @keyframes bounceIn {
+                    0% { transform: scale(0); }
+                    50% { transform: scale(1.2); }
+                    100% { transform: scale(1); }
+                }
                 @keyframes bounce {
                     0%, 100% { transform: translateY(0); }
                     50% { transform: translateY(-5px); }
+                }
+                @keyframes typing {
+                    0%, 60%, 100% { transform: translateY(0); }
+                    30% { transform: translateY(-10px); }
+                }
+                
+                /* Mobile Responsive */
+                @media (max-width: 480px) {
+                    .chat-window { 
+                        width: calc(100vw - 40px);
+                        height: calc(100vh - 100px);
+                        bottom: 80px;
+                        right: 20px;
+                    }
+                    .chat-bubble {
+                        width: 56px;
+                        height: 56px;
+                    }
+                    .message-bubble {
+                        max-width: 85%;
+                        padding: 10px 14px;
+                        font-size: 14px;
+                    }
+                }
+                
+                @media (max-width: 320px) {
+                    .chat-window { 
+                        width: calc(100vw - 20px);
+                        right: 10px;
+                    }
+                    .message-bubble {
+                        max-width: 90%;
+                    }
                 }
             </style>
             <!-- Chat Window (Hidden by default) -->
             <div class="chat-window" id="chat-window" style="display: none;">
                 <div style="height: 100%; display: flex; flex-direction: column;">
                     <!-- Widget Header -->
-                    <div style="background: linear-gradient(135deg, hsl(214, 80%, 60%), hsl(142, 71%, 45%)); padding: 16px; border-radius: 0.5rem 0.5rem 0 0;">
+                    <div style="background: linear-gradient(135deg, hsl(214, 80%, 60%), hsl(142, 71%, 45%)); padding: 20px; border-radius: 16px 16px 0 0;">
                         <div style="display: flex; align-items: center; justify-content: space-between;">
-                            <div style="display: flex; align-items: center; gap: 8px;">
-                                <div style="width: 32px; height: 32px; border-radius: 50%; background: rgba(255,255,255,0.2); display: flex; align-items: center; justify-content: center;">
-                                    <svg width="16" height="16" fill="white" viewBox="0 0 24 24">
+                            <div style="display: flex; align-items: center; gap: 12px;">
+                                <div style="width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,0.2); display: flex; align-items: center; justify-content: center; backdrop-filter: blur(10px);">
+                                    <svg width="20" height="20" fill="white" viewBox="0 0 24 24">
                                         <path d="M12 2C6.48 2 2 6.48 2 12c0 1.54.36 2.98.97 4.29L1 23l6.71-1.97C9.02 21.64 10.46 22 12 22c5.52 0 10-4.48 10-10S17.52 2 12 2z"/>
                                     </svg>
                                 </div>
                                 <div>
-                                    <div style="color: white; font-weight: 500; font-size: 14px;">Sohbet</div>
-                                    <div style="color: rgba(255,255,255,0.8); font-size: 12px;">Çevrimiçi</div>
+                                    <div style="color: white; font-weight: 600; font-size: 16px;">Canlı Destek</div>
+                                    <div style="color: rgba(255,255,255,0.9); font-size: 13px; display: flex; align-items: center; gap: 6px;">
+                                        <div style="width: 8px; height: 8px; background: #4ade80; border-radius: 50%; animation: pulse 2s infinite;"></div>
+                                        Online
+                                    </div>
                                 </div>
                             </div>
-                            <button id="minimize-chat" style="color: rgba(255,255,255,0.8); background: none; border: none; cursor: pointer; padding: 4px;">
-                                <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24">
+                            <button id="minimize-chat" style="color: rgba(255,255,255,0.9); background: rgba(255,255,255,0.1); border: none; cursor: pointer; padding: 8px; border-radius: 8px; transition: all 0.2s;">
+                                <svg width="18" height="18" fill="currentColor" viewBox="0 0 24 24">
                                     <path d="M19 13H5v-2h14v2z"/>
                                 </svg>
                             </button>
                         </div>
                     </div>
                     <!-- Widget Messages -->
-                    <div id="widget-messages" style="flex: 1; overflow-y: auto; padding: 12px; background: hsl(210, 5%, 12%); display: flex; flex-direction: column; gap: 12px;">
+                    <div id="widget-messages" style="flex: 1; overflow-y: auto; padding: 16px; background: hsl(0, 0%, 98%); display: flex; flex-direction: column; gap: 8px; scroll-behavior: smooth;">
                     </div>
                     <!-- Widget Input -->
-                    <div style="padding: 12px; background: hsl(210, 5%, 15%); border-top: 1px solid hsl(210, 4%, 25%); border-radius: 0 0 0.5rem 0.5rem;">
-                        <div style="display: flex; align-items: center; gap: 8px;">
-                            <button id="widget-emoji" style="padding: 8px; border-radius: 0.5rem; background: none; border: none; color: hsl(210, 5%, 65%); cursor: pointer;">
-                                <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24">
-                                    <circle cx="12" cy="12" r="10"/>
-                                    <path d="m9 9 1.5 1.5L12 9l1.5 1.5L15 9"/>
-                                    <path d="M8 15a4 4 0 0 0 8 0"/>
-                                </svg>
-                            </button>
-                            <button id="widget-file" style="padding: 8px; border-radius: 0.5rem; background: none; border: none; color: hsl(210, 5%, 65%); cursor: pointer;">
-                                <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24">
-                                    <path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
-                                </svg>
-                            </button>
+                    <div style="padding: 16px; background: white; border-top: 1px solid hsl(0, 0%, 90%); border-radius: 0 0 16px 16px;">
+                        <div class="input-container">
                             <input
                                 id="widget-message-input"
                                 type="text"
-                                style="flex: 1; background: hsl(210, 4%, 20%); border: 1px solid hsl(210, 4%, 25%); border-radius: 0.5rem; padding: 8px 12px; color: hsl(210, 5%, 95%); font-size: 14px;"
-                                placeholder="Mesaj yazın..."
+                                style="flex: 1; border: none; outline: none; background: transparent; padding: 12px 16px; font-size: 14px; color: hsl(0, 0%, 20%);"
+                                placeholder="Mesajınızı yazın..."
                                 class="message-input"
                             />
-                            <button id="widget-send" style="padding: 8px; background: hsl(214, 80%, 60%); color: white; border: none; border-radius: 0.5rem; cursor: pointer;">
-                                <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24">
+                            <button id="widget-send" class="send-button">
+                                <svg width="18" height="18" fill="currentColor" viewBox="0 0 24 24">
                                     <path d="m22 2-7 20-4-9-9-4Z"/>
                                     <path d="M22 2 11 13"/>
-                                </svg>
-                            </button>
-                            <button id="widget-vibrate" style="padding: 8px; border-radius: 0.5rem; background: none; border: none; color: hsl(210, 5%, 65%); cursor: pointer;" title="Titreşim">
-                                <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24">
-                                    <path d="M2 17h20v2H2zm1.15-4.05L4 11.47l.85 1.48c.3.52.75 1.04 1.31 1.48L7 15.42V17h2v-1.61c.56-.44 1.01-.96 1.31-1.48L11.15 12 11 11.47l.85 1.48c.3.52.75 1.04 1.31 1.48L14 15.42V17h2v-1.61c.56-.44 1.01-.96 1.31-1.48L18.15 12 18 11.47l.85 1.48c.3.52.75 1.04 1.31 1.48L21 15.42V17h2v-1.61c.56-.44 1.01-.96 1.31-1.48L24.15 12"/>
                                 </svg>
                             </button>
                         </div>
@@ -318,9 +482,10 @@
         const welcomeDiv = document.createElement('div');
         welcomeDiv.style.display = 'flex';
         welcomeDiv.style.justifyContent = 'center';
+        welcomeDiv.style.marginBottom = '16px';
         welcomeDiv.innerHTML = `
-            <div style="background: hsl(142, 71%, 45%); color: white; padding: 4px 12px; border-radius: 999px; font-size: 12px;">
-                🎉 Eşleştin! Konuşmaya başla!
+            <div style="background: linear-gradient(135deg, hsl(142, 71%, 45%), hsl(142, 75%, 50%)); color: white; padding: 8px 16px; border-radius: 20px; font-size: 13px; font-weight: 500; box-shadow: 0 2px 8px rgba(0,0,0,0.1); animation: messageSlideIn 0.6s cubic-bezier(0.4, 0, 0.2, 1);">
+                🎉 Destek ekibimize bağlandınız!
             </div>
         `;
         messagesContainer.appendChild(welcomeDiv);
@@ -337,19 +502,29 @@
         const messageDiv = document.createElement('div');
         messageDiv.style.display = 'flex';
         messageDiv.style.justifyContent = isFromUser ? 'flex-end' : 'flex-start';
-        const bubbleColor = isFromUser ? 'hsl(214, 80%, 60%)' : 'hsl(210, 5%, 15%)';
-        const textColor = isFromUser ? 'white' : 'hsl(210, 5%, 95%)';
-        const borderColor = isFromUser ? 'none' : '1px solid hsl(210, 4%, 25%)';
+        messageDiv.style.marginBottom = '8px';
+        
+        const bubbleClass = isFromUser ? 'message-bubble message-user' : 'message-bubble message-admin';
+        
         messageDiv.innerHTML = `
-            <div style="background: ${bubbleColor}; color: ${textColor}; border: ${borderColor}; border-radius: 0.5rem; padding: 8px 12px; max-width: 80%;">
-                <p style="font-size: 14px; margin: 0;">${escapeHtml(message.content)}</p>
-                <div style="font-size: 12px; margin-top: 4px; opacity: 0.7;">
+            <div class="${bubbleClass}">
+                <p style="font-size: 14px; margin: 0; line-height: 1.4;">${escapeHtml(message.content)}</p>
+                <div style="font-size: 11px; margin-top: 6px; opacity: 0.7; text-align: ${isFromUser ? 'right' : 'left'};">
                     ${new Date(message.timestamp).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}
                 </div>
             </div>
         `;
         messagesContainer.appendChild(messageDiv);
         messages.push(message);
+        
+        // Add entrance animation
+        setTimeout(() => {
+            const bubble = messageDiv.querySelector('.message-bubble');
+            if (bubble) {
+                bubble.style.animation = 'messageSlideIn 0.4s cubic-bezier(0.4, 0, 0.2, 1)';
+            }
+        }, 10);
+        
         scrollToBottom();
     }
 
@@ -368,12 +543,14 @@
         typingDiv.id = 'typing-indicator';
         typingDiv.style.display = 'flex';
         typingDiv.style.justifyContent = 'flex-start';
+        typingDiv.style.marginBottom = '8px';
         typingDiv.innerHTML = `
-            <div style="background: hsl(210, 4%, 18%); border-radius: 0.5rem; padding: 8px 12px;">
-                <div style="display: flex; gap: 4px;">
-                    <div style="width: 8px; height: 8px; background: hsl(210, 5%, 65%); border-radius: 50%; animation: bounce 1.4s infinite ease-in-out;"></div>
-                    <div style="width: 8px; height: 8px; background: hsl(210, 5%, 65%); border-radius: 50%; animation: bounce 1.4s infinite ease-in-out; animation-delay: 0.16s;"></div>
-                    <div style="width: 8px; height: 8px; background: hsl(210, 5%, 65%); border-radius: 50%; animation: bounce 1.4s infinite ease-in-out; animation-delay: 0.32s;"></div>
+            <div style="background: hsl(0, 0%, 95%); border: 1px solid hsl(0, 0%, 90%); border-radius: 18px; padding: 12px 16px; border-bottom-left-radius: 4px; animation: messageSlideIn 0.3s ease;">
+                <div style="display: flex; gap: 4px; align-items: center;">
+                    <span style="font-size: 13px; color: hsl(0, 0%, 60%); margin-right: 8px;">Yazıyor</span>
+                    <div style="width: 6px; height: 6px; background: hsl(214, 80%, 60%); border-radius: 50%; animation: typing 1.4s infinite ease-in-out;"></div>
+                    <div style="width: 6px; height: 6px; background: hsl(214, 80%, 60%); border-radius: 50%; animation: typing 1.4s infinite ease-in-out; animation-delay: 0.2s;"></div>
+                    <div style="width: 6px; height: 6px; background: hsl(214, 80%, 60%); border-radius: 50%; animation: typing 1.4s infinite ease-in-out; animation-delay: 0.4s;"></div>
                 </div>
             </div>
         `;
@@ -450,13 +627,23 @@
                 const chatWindow = document.getElementById('chat-window');
                 if (chatWindow) {
                     const isVisible = chatWindow.style.display !== 'none';
-                    chatWindow.style.display = isVisible ? 'none' : 'block';
-                    console.log('Chat window display set to:', chatWindow.style.display);
-                    if (!isVisible) {
+                    if (isVisible) {
+                        // Close animation
+                        chatWindow.classList.remove('show');
+                        setTimeout(() => {
+                            chatWindow.style.display = 'none';
+                        }, 300);
+                    } else {
+                        // Open animation
+                        chatWindow.style.display = 'flex';
+                        setTimeout(() => {
+                            chatWindow.classList.add('show');
+                        }, 10);
                         unreadCount = 0;
                         updateUnreadBadge();
                         scrollToBottom();
                     }
+                    console.log('Chat window display set to:', chatWindow.style.display);
                 } else {
                     console.error('Chat window not found');
                 }
@@ -471,7 +658,11 @@
                 e.stopPropagation();
                 const chatWindow = document.getElementById('chat-window');
                 if (chatWindow) {
-                    chatWindow.style.display = 'none';
+                    // Close animation
+                    chatWindow.classList.remove('show');
+                    setTimeout(() => {
+                        chatWindow.style.display = 'none';
+                    }, 300);
                     console.log('Chat window minimized');
                 }
             });
@@ -495,9 +686,16 @@
         if (sendBtn) {
             sendBtn.addEventListener('click', () => {
                 const messageInput = document.getElementById('widget-message-input');
-                if (messageInput) {
+                if (messageInput && messageInput.value.trim()) {
+                    // Add click animation
+                    sendBtn.style.animation = 'pulse 0.3s cubic-bezier(0.4, 0, 0.2, 1)';
+                    setTimeout(() => {
+                        sendBtn.style.animation = '';
+                    }, 300);
+                    
                     sendMessage(messageInput.value);
                     messageInput.value = '';
+                    messageInput.focus();
                 }
             });
         }
