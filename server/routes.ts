@@ -7,7 +7,7 @@ import multer from "multer";
 import path from "path";
 import fs from "fs";
 import session from "express-session";
-import connectPg from "connect-pg-simple";
+import MemoryStore from "memorystore";
 
 // Configure multer for file uploads
 const upload = multer({
@@ -32,13 +32,10 @@ const upload = multer({
 export async function registerRoutes(app: Express): Promise<Server> {
   const httpServer = createServer(app);
   
-  // Configure PostgreSQL session store
-  const pgStore = connectPg(session);
-  const sessionStore = new pgStore({
-    conString: process.env.DATABASE_URL,
-    createTableIfMissing: false, // We already have the sessions table
-    ttl: 24 * 60 * 60, // 24 hours in seconds
-    tableName: 'sessions',
+  // Configure memory session store (no database dependency)
+  const MemStore = MemoryStore(session);
+  const sessionStore = new MemStore({
+    checkPeriod: 86400000 // prune expired entries every 24h
   });
 
   // Configure session middleware
