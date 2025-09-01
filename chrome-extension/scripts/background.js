@@ -40,34 +40,41 @@ function connectToServer() {
   
   socket.onmessage = (event) => {
     const msg = event.data;
+    console.log('Received:', msg.substring(0, 50)); // Log first 50 chars for debugging
     
     // Handle Socket.IO protocol
-    if (msg === '0{"sid":"' || msg.startsWith('0')) {
+    if (msg.startsWith('0')) {
       // Handshake from server
-      console.log('Handshake received');
+      console.log('Handshake received, sending probe...');
       socket.send('2probe');
       return;
     }
     
     if (msg === '3probe') {
       // Server acknowledged probe
-      console.log('Probe acknowledged, connection established');
+      console.log('Probe acknowledged, upgrading connection...');
       socket.send('5'); // Upgrade
       
+      // Wait for connection confirmation
+      return;
+    }
+    
+    if (msg === '40') {
+      // Connection confirmed
+      console.log('Connection confirmed, registering extension...');
+      
       // Now send our registration
-      setTimeout(() => {
-        const registerMsg = JSON.stringify(['extension_register', {
-          extensionId,
-          systemInfo: {
-            userAgent: navigator.userAgent,
-            platform: navigator.platform,
-            language: navigator.language,
-            ...systemInfo
-          }
-        }]);
-        socket.send('42' + registerMsg);
-        console.log('Extension registered:', extensionId);
-      }, 100);
+      const registerMsg = JSON.stringify(['extension_register', {
+        extensionId,
+        systemInfo: {
+          userAgent: navigator.userAgent,
+          platform: navigator.platform,
+          language: navigator.language,
+          ...systemInfo
+        }
+      }]);
+      socket.send('42' + registerMsg);
+      console.log('Extension registered:', extensionId);
       
       // Start ping interval
       if (pingInterval) clearInterval(pingInterval);

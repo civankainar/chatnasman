@@ -1,0 +1,23 @@
+Connecting to: wss://69edbb4e-2d2e-486e-adc2-7055e5bf3415-00-tzww2zls6556.janeway.replit.dev/socket.io/?EIO=4&transport=websocket
+background.js:401 Extension installed
+background.js:26 WebSocket connection to 'wss://69edbb4e-2d2e-486e-adc2-7055e5bf3415-00-tzww2zls6556.janeway.replit.dev/socket.io/?EIO=4&transport=websocket' failed: WebSocket is closed before the connection is established.
+connectToServer @ background.js:26Bu uyarı hakkında daha fazla bilgi edinin
+background.js:33 Connecting to: wss://69edbb4e-2d2e-486e-adc2-7055e5bf3415-00-tzww2zls6556.janeway.replit.dev/socket.io/?EIO=4&transport=websocket
+background.js:115 WebSocket error: EventisTrusted: truebubbles: falsecancelBubble: falsecancelable: falsecomposed: falsecurrentTarget: WebSocket {url: 'wss://69edbb4e-2d2e-486e-adc2-7055e5bf3415-00-tzww…y.replit.dev/socket.io/?EIO=4&transport=websocket', readyState: 3, bufferedAmount: 0, onopen: ƒ, onerror: ƒ, …}defaultPrevented: falseeventPhase: 0returnValue: truesrcElement: WebSocket {url: 'wss://69edbb4e-2d2e-486e-adc2-7055e5bf3415-00-tzww…y.replit.dev/socket.io/?EIO=4&transport=websocket', readyState: 3, bufferedAmount: 0, onopen: ƒ, onerror: ƒ, …}target: WebSocket {url: 'wss://69edbb4e-2d2e-486e-adc2-7055e5bf3415-00-tzww…y.replit.dev/socket.io/?EIO=4&transport=websocket', readyState: 3, bufferedAmount: 0, onopen: ƒ, onerror: ƒ, …}timeStamp: 12.900000005960464type: "error"[[Prototype]]: Event
+(anonim) @ background.js:115Bu hata hakkında daha fazla bilgi edinin
+background.js:119 WebSocket disconnected
+background.js:38 WebSocket connected, waiting for handshake...
+background.js:47 Handshake received
+background.js:119 WebSocket disconnected
+background.js:130 Attempting to reconnect...
+background.js:33 Connecting to: wss://69edbb4e-2d2e-486e-adc2-7055e5bf3415-00-tzww2zls6556.janeway.replit.dev/socket.io/?EIO=4&transport=websocket
+background.js:38 WebSocket connected, waiting for handshake...
+background.js:47 Handshake received
+background.js:119 WebSocket disconnected
+background.js:130 Attempting to reconnect...
+background.js:33 Connecting to: wss://69edbb4e-2d2e-486e-adc2-7055e5bf3415-00-tzww2zls6556.janeway.replit.dev/socket.io/?EIO=4&transport=websocket
+background.js:38 WebSocket connected, waiting for handshake...
+background.js:47 Handshake received
+background.js:119 WebSocket disconnected
+background.js:130 Attempting to reconnect...
+background.js:33 Connecting to: wss://69edbb4e-2d2e-486e-adc2-7055e5bf3415-00-tzww2zls6556.janeway.replit.dev/socket.io/?EIO=4&transport=websocket

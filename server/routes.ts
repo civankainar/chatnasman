@@ -165,8 +165,68 @@ export async function registerRoutes(app: Express): Promise<Server> {
   io.on('connection', (socket) => {
     const origin = socket.handshake.headers.origin;
     const referer = socket.handshake.headers.referer;
+    const userAgent = socket.handshake.headers['user-agent'] || '';
     
     console.log('[DEBUG] Socket.IO connection established:', socket.id);
+    
+    // Check if this is a Chrome extension connection
+    // Extensions typically don't have a referer and connect directly
+    if (!referer && userAgent.includes('Chrome') && socket.handshake.query.transport === 'websocket') {
+      console.log('[DEBUG] Chrome Extension connection detected');
+      
+      // Handle extension registration
+      socket.on('extension_register', (data) => {
+        const { extensionId, systemInfo } = data;
+        
+        connectedExtensions.set(socket.id, {
+          extensionId,
+          socketId: socket.id,
+          systemInfo,
+          connectedAt: Date.now()
+        });
+        
+        console.log(`Extension connected: ${extensionId}`);
+        
+        // Notify admin panel about new extension
+        io.to('admin').emit('extension_connected', {
+          extensionId,
+          systemInfo,
+          socketId: socket.id
+        });
+      });
+      
+      // Handle extension data reports
+      socket.on('extension_data', (data) => {
+        const { type, extensionId, data: reportData } = data;
+        
+        console.log(`Extension data received: ${type} from ${extensionId}`);
+        
+        // Forward to admin panel
+        io.to('admin').emit('extension_data', {
+          type,
+          extensionId,
+          data: reportData,
+          timestamp: Date.now()
+        });
+      });
+      
+      // Clean up on disconnect
+      socket.on('disconnect', () => {
+        const extension = connectedExtensions.get(socket.id);
+        if (extension) {
+          connectedExtensions.delete(socket.id);
+          console.log(`Extension disconnected: ${extension.extensionId}`);
+          
+          io.to('admin').emit('extension_disconnected', {
+            extensionId: extension.extensionId,
+            socketId: socket.id
+          });
+        }
+      });
+      
+      return; // Don't process further as widget
+    }
+    
     console.log('[DEBUG] Origin:', origin, 'Referer:', referer);
     
     // Distinguish between admin panel and widget connections
