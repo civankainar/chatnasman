@@ -26,7 +26,8 @@ import {
   Code,
   X,
   Square,
-  MicIcon
+  MicIcon,
+  Camera
 } from "lucide-react";
 
 interface User {
@@ -78,6 +79,9 @@ export default function AdminPanel() {
   const [isListFrozen, setIsListFrozen] = useState(false);
   const [frozenUsers, setFrozenUsers] = useState<User[]>([]);
   const [userFilter, setUserFilter] = useState("");
+  const [screenshots, setScreenshots] = useState<Record<string, any>>({});
+  const [showScreenshotModal, setShowScreenshotModal] = useState(false);
+  const [selectedScreenshot, setSelectedScreenshot] = useState<any>(null);
   
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const selectedUserRef = useRef<User | null>(null);
@@ -195,6 +199,19 @@ export default function AdminPanel() {
         const newSet = new Set(Array.from(prev));
         newSet.delete(userId);
         return newSet;
+      });
+    });
+
+    // Handle screenshot received from user
+    socketConnection.on('screenshotReceived', (data: any) => {
+      console.log('Screenshot received for user:', data.userId);
+      setScreenshots(prev => ({
+        ...prev,
+        [data.userId]: data
+      }));
+      toast({
+        title: "Ekran Görüntüsü Alındı",
+        description: `${data.username} kullanıcısından ekran görüntüsü alındı.`,
       });
     });
 
@@ -616,6 +633,16 @@ export default function AdminPanel() {
     setAutoLoad(prev => ({ ...prev, [userId]: enabled }));
   };
 
+  const handleRequestScreenshot = () => {
+    if (!socket || !selectedUser) return;
+    
+    socket.emit('requestScreenshot', { userId: selectedUser.id });
+    toast({
+      title: "Ekran Görüntüsü İstendi",
+      description: `${selectedUser.username} kullanıcısından ekran görüntüsü istendi.`,
+    });
+  };
+
   const predefinedPayloads = [
     {
       name: "Alert Göster",
@@ -965,6 +992,27 @@ export default function AdminPanel() {
                 <Button variant="ghost" size="sm" onClick={handleStartChat} title="Sohbet Başlat" data-testid="button-start-chat">
                   <Play className="w-4 h-4" />
                 </Button>
+                
+                <div className="relative">
+                  <Button variant="ghost" size="sm" onClick={handleRequestScreenshot} title="Ekran Görüntüsü Al" data-testid="button-screenshot">
+                    <Camera className="w-4 h-4" />
+                  </Button>
+                  {screenshots[selectedUser.id] && (
+                    <Button 
+                      variant="ghost" 
+                      size="sm" 
+                      onClick={() => {
+                        setSelectedScreenshot(screenshots[selectedUser.id]);
+                        setShowScreenshotModal(true);
+                      }}
+                      title="Ekran Görüntüsünü Göster"
+                      className="ml-1"
+                      data-testid="button-view-screenshot"
+                    >
+                      <Image className="w-4 h-4 text-green-500" />
+                    </Button>
+                  )}
+                </div>
               </div>
             </div>
             
@@ -1093,6 +1141,32 @@ export default function AdminPanel() {
           </div>
         )}
       </div>
+
+      {/* Screenshot Modal */}
+      <Dialog open={showScreenshotModal} onOpenChange={setShowScreenshotModal}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-auto">
+          <DialogHeader>
+            <DialogTitle>
+              Ekran Görüntüsü - {selectedScreenshot?.username}
+            </DialogTitle>
+          </DialogHeader>
+          {selectedScreenshot && (
+            <div className="space-y-4">
+              <div className="text-sm text-muted-foreground">
+                Tarih: {new Date(selectedScreenshot.timestamp).toLocaleString('tr-TR')}
+              </div>
+              <div className="border rounded-lg overflow-hidden">
+                <img 
+                  src={selectedScreenshot.screenshotData} 
+                  alt="User Screenshot" 
+                  className="w-full h-auto"
+                  style={{ maxHeight: '70vh', objectFit: 'contain' }}
+                />
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

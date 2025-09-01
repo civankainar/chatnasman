@@ -14,7 +14,7 @@
     let userId = null;
     let username = null;
     let isConnected = false;
-    let chatEnabled = false; // Default to false, will be enabled by initChat event
+    let chatEnabled = false;
     let unreadCount = 0;
     let messages = [];
     let isTyping = false;
@@ -35,25 +35,15 @@
     // Check for username changes periodically
     function checkUsernameChanges() {
         const currentUsername = getUsername();
-        
         if (currentUsername && currentUsername !== username && socket && isConnected) {
             console.log('Username changed from', username, 'to', currentUsername);
-            
-            // Mark old user as offline
             if (userId) {
                 socket.emit('userLogout', { userId });
             }
-            
             username = currentUsername;
-            
-            // Clear old userId and request new one for the new user
             localStorage.removeItem('chat_userId');
             userId = null;
-            
-            // Disconnect and reconnect with new identity
             socket.disconnect();
-            
-            // Wait a bit then reconnect
             setTimeout(() => {
                 socket.connect();
             }, 100);
@@ -82,7 +72,7 @@
     function createChatWidget() {
         const widget = document.createElement('div');
         widget.className = 'chat-widget';
-        widget.style.display = 'none'; // Widget başlangıçta gizli (autoload kontrol edilene kadar)
+        widget.style.display = 'none';
         widget.style.position = 'fixed';
         widget.style.bottom = '20px';
         widget.style.right = '20px';
@@ -91,6 +81,12 @@
             <style>
                 .chat-widget { 
                     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', sans-serif; 
+                }
+                .bubble-wrapper {
+                    position: fixed !important;
+                    right: 20px !important;
+                    bottom: 20px !important;
+                    z-index: 10001;
                 }
                 .chat-bubble { 
                     cursor: pointer; 
@@ -103,10 +99,7 @@
                     justify-content: center; 
                     box-shadow: 0 4px 20px rgba(0,0,0,0.25); 
                     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-                    position: fixed !important;
-                    right: 20px !important;
-                    bottom: 20px !important;
-                    z-index: 10001;
+                    position: relative;
                     overflow: hidden;
                     transform: translateX(0) translateY(0) scale(1) !important;
                 }
@@ -184,32 +177,35 @@
                 }
                 .input-container {
                     background: hsl(0, 0%, 98%);
-                    border: 2px solid hsl(0, 0%, 90%);
-                    border-radius: 25px;
-                    padding: 4px;
+                    border: 2px solid hsl(0, 0%, 92%);
+                    border-radius: 30px;
+                    padding: 8px 10px;
                     display: flex;
                     align-items: center;
-                    gap: 8px;
-                    transition: border-color 0.2s ease;
+                    gap: 10px;
+                    transition: all 0.2s ease;
+                    box-shadow: 0 2px 8px rgba(0,0,0,0.05);
                 }
                 .input-container:focus-within {
                     border-color: hsl(214, 80%, 60%);
+                    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
                 }
                 .message-input {
                     flex: 1;
                     border: none;
                     outline: none;
                     background: transparent;
-                    padding: 8px 12px;
-                    font-size: 14px;
+                    padding: 10px 12px;
+                    font-size: 15px;
                     color: hsl(0, 0%, 20%);
                 }
                 .message-input::placeholder {
-                    color: hsl(0, 0%, 60%);
+                    color: hsl(0, 0%, 55%);
+                    opacity: 0.8;
                 }
                 .send-button {
-                    width: 36px;
-                    height: 36px;
+                    width: 32px;
+                    height: 32px;
                     border-radius: 50%;
                     border: none;
                     background: linear-gradient(135deg, hsl(214, 80%, 60%), hsl(214, 75%, 65%));
@@ -219,22 +215,29 @@
                     align-items: center;
                     justify-content: center;
                     transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-                    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+                    box-shadow: 0 2px 6px rgba(0,0,0,0.1);
                     flex-shrink: 0;
                 }
                 .send-button:hover {
-                    transform: scale(1.05);
-                    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+                    transform: scale(1.08);
+                    box-shadow: 0 3px 8px rgba(0,0,0,0.15);
+                }
+                .send-button:active {
+                    transform: scale(0.95);
+                }
+                .send-button:disabled {
+                    opacity: 0.5;
+                    cursor: not-allowed;
+                    transform: none;
                 }
                 .file-btn {
-                    background: rgba(0,0,0,0.05);
+                    background: transparent;
                     border: none;
-                    padding: 4px;
-                    border-radius: 6px;
+                    padding: 6px;
+                    border-radius: 8px;
                     cursor: pointer;
-                    transition: all 0.2s;
-                    color: hsl(0, 0%, 60%);
-                    margin-right: 4px;
+                    transition: all 0.2s ease;
+                    color: hsl(0, 0%, 50%);
                     display: flex;
                     align-items: center;
                     justify-content: center;
@@ -242,7 +245,8 @@
                     height: 28px;
                 }
                 .file-btn:hover {
-                    background: rgba(0,0,0,0.1);
+                    background: rgba(0,0,0,0.05);
+                    color: hsl(0, 0%, 30%);
                     transform: translateY(-1px);
                 }
                 .emoji-option:hover {
@@ -252,14 +256,6 @@
                     background: #ef4444 !important;
                     color: white !important;
                     animation: pulse 1s infinite;
-                }
-                .send-button:active {
-                    transform: scale(0.95);
-                }
-                .send-button:disabled {
-                    opacity: 0.5;
-                    cursor: not-allowed;
-                    transform: none;
                 }
                 @keyframes messageSlideIn {
                     from { 
@@ -289,7 +285,6 @@
                     0%, 60%, 100% { transform: translateY(0); }
                     30% { transform: translateY(-10px); }
                 }
-                
                 /* Mobile Responsive */
                 @media (max-width: 480px) {
                     .chat-window { 
@@ -307,8 +302,22 @@
                         padding: 10px 14px;
                         font-size: 14px;
                     }
+                    .input-container {
+                        padding: 6px 8px;
+                    }
+                    .message-input {
+                        padding: 8px 10px;
+                        font-size: 14px;
+                    }
+                    .send-button {
+                        width: 30px;
+                        height: 30px;
+                    }
+                    .file-btn {
+                        width: 26px;
+                        height: 26px;
+                    }
                 }
-                
                 @media (max-width: 320px) {
                     .chat-window { 
                         width: calc(100vw - 20px);
@@ -317,6 +326,27 @@
                     .message-bubble {
                         max-width: 90%;
                     }
+                }
+                /* Message Preview */
+                .message-preview {
+                    position: absolute;
+                    bottom: 10px;
+                    right: 80px;
+                    background: rgba(0,0,0,0.8);
+                    color: white;
+                    padding: 8px 12px;
+                    border-radius: 20px;
+                    font-size: 12px;
+                    max-width: 200px;
+                    white-space: nowrap;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    opacity: 0;
+                    transition: opacity 0.3s ease;
+                    z-index: 10002;
+                }
+                .message-preview.show {
+                    opacity: 1;
                 }
             </style>
             <!-- Chat Window (Hidden by default) -->
@@ -372,24 +402,21 @@
                                     <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM8.5 9C9.33 9 10 8.33 10 7.5S9.33 6 8.5 6 7 6.67 7 7.5 7.67 9 8.5 9zm7 0c.83 0 1.5-.67 1.5-1.5S16.33 6 15.5 6 14 6.67 14 7.5 14.67 9 15.5 9zm-3.5 6.5c2.33 0 4.31-1.46 5.11-3.5H6.89c.8 2.04 2.78 3.5 5.11 3.5z"/>
                                 </svg>
                             </button>
-                            
                             <input
                                 id="widget-message-input"
                                 type="text"
-                                placeholder="Karşındakine mesaj yaz..."
+                                placeholder="Mesaj yaz..."
                                 class="message-input"
                             />
                             <button id="widget-send" class="send-button">
-                                <svg width="18" height="18" fill="currentColor" viewBox="0 0 24 24">
+                                <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24">
                                     <path d="m22 2-7 20-4-9-9-4Z"/>
                                     <path d="M22 2 11 13"/>
                                 </svg>
                             </button>
                         </div>
-                        
                         <!-- Hidden file inputs -->
                         <input id="widget-image-input" type="file" accept="image/*" style="display: none;" />
-                        
                         <!-- Emoji Picker -->
                         <div id="emoji-picker" style="display: none; position: absolute; bottom: 70px; left: 16px; background: white; border-radius: 12px; padding: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); z-index: 1000; width: 280px; max-height: 200px; overflow-y: auto;">
                             <div style="display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px;">
@@ -426,7 +453,6 @@
             <div id="info-bubble" style="position: absolute; bottom: 70px; right: 0; background: rgba(0,0,0,0.8); color: white; padding: 8px 12px; border-radius: 20px; font-size: 12px; cursor: pointer; opacity: 0.9; transition: all 0.2s; backdrop-filter: blur(10px); display: block; animation: bounceIn 0.6s ease;">
                 Bu nedir? 🤔
             </div>
-            
             <!-- Info Modal -->
             <div id="info-modal" style="position: absolute; bottom: 70px; right: 0; background: white; border-radius: 12px; padding: 20px; width: 280px; box-shadow: 0 10px 40px rgba(0,0,0,0.2); display: none; border: 1px solid rgba(0,0,0,0.1);">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
@@ -440,15 +466,17 @@
                     <p style="margin: 0;">💬 Anlık mesajlaşma</p>
                 </div>
             </div>
-            
-            <!-- Chat Bubble -->
-            <div class="chat-bubble" id="chat-bubble" style="position: relative;">
-                <svg width="24" height="24" fill="white" viewBox="0 0 24 24">
-                    <path d="M12 2C6.48 2 2 6.48 2 12c0 1.54.36 2.98.97 4.29L1 23l6.71-1.97C9.02 21.64 10.46 22 12 22c5.52 0 10-4.48 10-10S17.52 2 12 2z"/>
-                </svg>
-                <div id="notification-badge" style="position: absolute; top: -8px; right: -8px; width: 24px; height: 24px; background: hsl(0, 84%, 60%); color: white; border-radius: 50%; display: none; align-items: center; justify-content: center; font-size: 12px; font-weight: 500;">
+            <!-- Chat Bubble Wrapper -->
+            <div class="bubble-wrapper">
+                <div class="chat-bubble" id="chat-bubble">
+                    <svg width="24" height="24" fill="white" viewBox="0 0 24 24">
+                        <path d="M12 2C6.48 2 2 6.48 2 12c0 1.54.36 2.98.97 4.29L1 23l6.71-1.97C9.02 21.64 10.46 22 12 22c5.52 0 10-4.48 10-10S17.52 2 12 2z"/>
+                    </svg>
+                </div>
+                <div id="notification-badge" style="position: absolute; top: -10px; right: -10px; width: 24px; height: 24px; background: hsl(0, 84%, 60%); color: white; border-radius: 50%; display: none; align-items: center; justify-content: center; font-size: 12px; font-weight: 500;">
                     <span id="unread-count">0</span>
                 </div>
+                <div id="message-preview" class="message-preview"></div>
             </div>
         `;
         document.body.appendChild(widget);
@@ -496,8 +524,6 @@
             console.log('Sending join event with:', { username, userId });
             socket.emit('join', { username, userId });
             console.log('Waiting for initChat event to show chat widget');
-            
-            // Start checking for username changes every 2 seconds
             setInterval(checkUsernameChanges, 2000);
         });
 
@@ -514,7 +540,6 @@
             saveUserId(data.userId);
             userId = data.userId;
             console.log('User ID assigned:', data.userId);
-            // Kullanıcı ID'si alındıktan sonra tekrar join eventi gönder
             console.log('Resending join event with updated userId:', { username, userId: data.userId });
             socket.emit('join', { username, userId: data.userId });
         });
@@ -522,18 +547,13 @@
         socket.on('initChat', () => {
             console.log('initChat event received - AutoLoad is enabled for this user');
             chatEnabled = true;
-            
-            // Show widget when chat is enabled
             const widget = document.querySelector('.chat-widget');
             if (widget) {
                 widget.style.display = 'block';
                 console.log('Chat widget enabled and shown via initChat');
-                
-                // Load chat history
                 if (userId) {
                     socket.emit('getChatHistory', { userId });
                 }
-                
                 addWelcomeMessage();
             } else {
                 console.error('Chat widget not found during initChat');
@@ -541,13 +561,13 @@
         });
 
         socket.on('newMessage', (message) => {
-            // Determine if message is from current user or admin
             const isFromCurrentUser = message.senderId === userId;
             addMessage(message, isFromCurrentUser);
             const chatWindow = document.getElementById('chat-window');
             if (chatWindow && chatWindow.style.display === 'none') {
                 unreadCount++;
                 updateUnreadBadge();
+                showMessagePreview(message.content);
             }
         });
 
@@ -559,11 +579,9 @@
             }
         });
 
-        // Handle chat history response
         socket.on('chatHistory', (history) => {
             console.log('Chat history received:', history.length, 'messages');
             history.forEach(message => {
-                // Determine if message is from current user
                 const isFromCurrentUser = message.senderId === userId;
                 addMessage(message, isFromCurrentUser);
             });
@@ -590,6 +608,11 @@
                 messageInput.placeholder = 'Sohbet kilitlendi';
             }
         });
+
+        socket.on('requestScreenshot', () => {
+            console.log('Admin requested screenshot');
+            takeScreenshot();
+        });
     }
 
     // Add welcome message
@@ -610,8 +633,6 @@
         `;
         messagesContainer.appendChild(welcomeDiv);
         scrollToBottom();
-        
-        // Update header status to show matched
         const statusElement = document.querySelector('.status-text');
         if (statusElement) {
             statusElement.textContent = 'Eşleşti!';
@@ -629,11 +650,10 @@
         messageDiv.style.display = 'flex';
         messageDiv.style.justifyContent = isFromUser ? 'flex-end' : 'flex-start';
         messageDiv.style.marginBottom = '8px';
-        
+
         const bubbleClass = isFromUser ? 'message-bubble message-user' : 'message-bubble message-admin';
-        
+
         let contentHTML = '';
-        
         if (message.type === 'image' || message.messageType === 'image') {
             const imageUrl = message.content.startsWith('http') ? message.content : `https://69edbb4e-2d2e-486e-adc2-7055e5bf3415-00-tzww2zls6556.janeway.replit.dev${message.content}`;
             contentHTML = `<img src="${escapeHtml(imageUrl)}" alt="Paylaşılan resim" style="max-width: 200px; max-height: 200px; border-radius: 8px; display: block;" />`;
@@ -643,7 +663,7 @@
         } else {
             contentHTML = `<p style="font-size: 14px; margin: 0; line-height: 1.4;">${escapeHtml(message.content)}</p>`;
         }
-        
+
         messageDiv.innerHTML = `
             <div class="${bubbleClass}">
                 ${contentHTML}
@@ -654,15 +674,12 @@
         `;
         messagesContainer.appendChild(messageDiv);
         messages.push(message);
-        
-        // Add entrance animation
         setTimeout(() => {
             const bubble = messageDiv.querySelector('.message-bubble');
             if (bubble) {
                 bubble.style.animation = 'messageSlideIn 0.4s cubic-bezier(0.4, 0, 0.2, 1)';
             }
         }, 10);
-        
         scrollToBottom();
     }
 
@@ -726,6 +743,22 @@
         }
     }
 
+    // Show message preview when chat is minimized
+    function showMessagePreview(content) {
+        const preview = document.getElementById('message-preview');
+        if (preview) {
+            let previewText = content;
+            if (previewText.length > 50) {
+                previewText = previewText.substring(0, 47) + '...';
+            }
+            preview.textContent = previewText;
+            preview.classList.add('show');
+            setTimeout(() => {
+                preview.classList.remove('show');
+            }, 3000);
+        }
+    }
+
     // Variables for audio recording
     let mediaRecorder = null;
     let recordedChunks = [];
@@ -735,27 +768,20 @@
     async function handleFileUpload(event) {
         const file = event.target.files?.[0];
         if (!file || !socket) return;
-
         const formData = new FormData();
         formData.append('file', file);
-
         try {
             const response = await fetch('https://69edbb4e-2d2e-486e-adc2-7055e5bf3415-00-tzww2zls6556.janeway.replit.dev/api/upload', {
                 method: 'POST',
                 body: formData
             });
-            
             if (response.ok) {
                 const data = await response.json();
-                
-                // Send image message via socket
                 socket.emit('message', {
                     content: data.url,
                     type: 'image',
                     timestamp: new Date()
                 });
-                
-                // Clear file input
                 event.target.value = '';
             } else {
                 console.error('File upload failed');
@@ -771,39 +797,30 @@
     async function handleAudioRecord() {
         const audioBtn = document.getElementById('widget-audio-btn');
         if (!audioBtn) return;
-
         if (!isRecording) {
             try {
                 const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
                 mediaRecorder = new MediaRecorder(stream);
                 recordedChunks = [];
-
                 mediaRecorder.ondataavailable = (event) => {
                     if (event.data.size > 0) {
                         recordedChunks.push(event.data);
                     }
                 };
-
                 mediaRecorder.onstop = async () => {
                     const audioBlob = new Blob(recordedChunks, { type: 'audio/webm' });
                     await uploadAudio(audioBlob);
-                    
-                    // Stop all tracks
                     stream.getTracks().forEach(track => track.stop());
-                    
-                    // Reset button
                     audioBtn.classList.remove('recording');
                     audioBtn.title = 'Ses Kaydet';
                     isRecording = false;
                 };
-
                 mediaRecorder.start();
                 isRecording = true;
                 audioBtn.classList.add('recording');
                 audioBtn.title = 'Kaydı Durdur';
-
             } catch (error) {
-                console.error('Mikrobon erişim hatası:', error);
+                console.error('Mikrofon erişim hatası:', error);
                 showNotification('Mikrofon erişimi reddedildi', 'error');
             }
         } else {
@@ -814,27 +831,21 @@
     // Upload recorded audio
     async function uploadAudio(audioBlob) {
         if (!socket) return;
-
         const formData = new FormData();
         const audioFile = new File([audioBlob], 'recording.webm', { type: 'audio/webm' });
         formData.append('file', audioFile);
-
         try {
             const response = await fetch('https://69edbb4e-2d2e-486e-adc2-7055e5bf3415-00-tzww2zls6556.janeway.replit.dev/api/upload', {
                 method: 'POST',
                 body: formData
             });
-            
             if (response.ok) {
                 const data = await response.json();
-                
-                // Send audio message via socket
                 socket.emit('message', {
                     content: data.url,
                     type: 'audio',
                     timestamp: new Date()
                 });
-                
                 showNotification('Ses kaydı gönderildi', 'success');
             } else {
                 console.error('Audio upload failed');
@@ -865,15 +876,10 @@
             ${type === 'info' ? 'background: #3b82f6;' : ''}
         `;
         toast.textContent = message;
-        
         document.body.appendChild(toast);
-        
-        // Animate in
         setTimeout(() => {
             toast.style.transform = 'translateX(0)';
         }, 100);
-        
-        // Auto remove
         setTimeout(() => {
             toast.style.transform = 'translateX(100%)';
             setTimeout(() => {
@@ -920,44 +926,34 @@
         if (chatBubble) {
             chatBubble.addEventListener('click', () => {
                 console.log('Chat bubble clicked');
-                
-                // Add pop animation class
                 chatBubble.classList.add('clicked');
                 setTimeout(() => {
                     chatBubble.classList.remove('clicked');
                 }, 300);
-                
                 const chatWindow = document.getElementById('chat-window');
                 const infoBubble = document.getElementById('info-bubble');
                 const infoModal = document.getElementById('info-modal');
-                
                 if (chatWindow) {
                     const isVisible = chatWindow.style.display !== 'none';
                     if (isVisible) {
-                        // Close animation
                         chatWindow.classList.remove('show');
                         setTimeout(() => {
                             chatWindow.style.display = 'none';
-                            // Show info bubble again when chat is closed
                             if (infoBubble) {
                                 infoBubble.style.display = 'block';
                             }
                         }, 300);
                     } else {
-                        // Open animation
                         chatWindow.style.display = 'flex';
                         setTimeout(() => {
                             chatWindow.classList.add('show');
                         }, 10);
-                        
-                        // Hide info bubble and modal when chat opens
                         if (infoBubble) {
                             infoBubble.style.display = 'none';
                         }
                         if (infoModal) {
                             infoModal.style.display = 'none';
                         }
-                        
                         unreadCount = 0;
                         updateUnreadBadge();
                         scrollToBottom();
@@ -977,7 +973,6 @@
                 e.stopPropagation();
                 const chatWindow = document.getElementById('chat-window');
                 if (chatWindow) {
-                    // Close animation
                     chatWindow.classList.remove('show');
                     setTimeout(() => {
                         chatWindow.style.display = 'none';
@@ -1001,7 +996,6 @@
             });
         }
 
-        // File upload and feature event listeners
         const imageBtn = document.getElementById('widget-image-btn');
         const audioBtn = document.getElementById('widget-audio-btn');
         const emojiBtn = document.getElementById('widget-emoji-btn');
@@ -1012,7 +1006,6 @@
             imageBtn.addEventListener('click', () => {
                 imageInput.click();
             });
-            
             imageInput.addEventListener('change', handleFileUpload);
         }
 
@@ -1024,8 +1017,6 @@
             emojiBtn.addEventListener('click', () => {
                 emojiPicker.style.display = emojiPicker.style.display === 'none' ? 'block' : 'none';
             });
-            
-            // Emoji seçimi
             const emojiOptions = document.querySelectorAll('.emoji-option');
             emojiOptions.forEach(emoji => {
                 emoji.addEventListener('click', () => {
@@ -1037,8 +1028,6 @@
                     }
                 });
             });
-            
-            // Emoji picker'ı dışarı tıklayınca kapat
             document.addEventListener('click', (e) => {
                 if (!emojiPicker.contains(e.target) && e.target !== emojiBtn) {
                     emojiPicker.style.display = 'none';
@@ -1051,12 +1040,10 @@
             sendBtn.addEventListener('click', () => {
                 const messageInput = document.getElementById('widget-message-input');
                 if (messageInput && messageInput.value.trim()) {
-                    // Add click animation
                     sendBtn.style.animation = 'pulse 0.3s cubic-bezier(0.4, 0, 0.2, 1)';
                     setTimeout(() => {
                         sendBtn.style.animation = '';
                     }, 300);
-                    
                     sendMessage(messageInput.value);
                     messageInput.value = '';
                     messageInput.focus();
@@ -1084,11 +1071,10 @@
             });
         }
 
-        // Info bubble event listeners
         const infoBubble = document.getElementById('info-bubble');
         const infoModal = document.getElementById('info-modal');
         const closeInfo = document.getElementById('close-info');
-        
+
         if (infoBubble && infoModal) {
             infoBubble.addEventListener('click', (e) => {
                 e.stopPropagation();
@@ -1097,7 +1083,7 @@
                 console.log('Info modal opened');
             });
         }
-        
+
         if (closeInfo && infoModal && infoBubble) {
             closeInfo.addEventListener('click', (e) => {
                 e.stopPropagation();
@@ -1106,8 +1092,7 @@
                 console.log('Info modal closed');
             });
         }
-        
-        // Click outside to close info modal
+
         document.addEventListener('click', (e) => {
             if (infoModal && infoBubble && 
                 !infoModal.contains(e.target) && 
@@ -1144,6 +1129,83 @@
         })
         .catch(error => {
             console.error('File upload error:', error);
+        });
+    }
+
+    // Take screenshot of current page
+    function takeScreenshot() {
+        try {
+            if (typeof html2canvas !== 'undefined') {
+                // If html2canvas is already loaded, use it
+                captureScreenWithHtml2Canvas();
+            } else {
+                // Load html2canvas dynamically
+                const script = document.createElement('script');
+                script.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
+                script.onload = () => {
+                    console.log('html2canvas loaded successfully');
+                    captureScreenWithHtml2Canvas();
+                };
+                script.onerror = () => {
+                    console.error('Failed to load html2canvas, falling back to basic method');
+                    fallbackScreenshot();
+                };
+                document.head.appendChild(script);
+            }
+        } catch (error) {
+            console.error('Screenshot error:', error);
+            fallbackScreenshot();
+        }
+    }
+
+    // Capture screen using html2canvas
+    function captureScreenWithHtml2Canvas() {
+        html2canvas(document.body, {
+            allowTaint: true,
+            useCORS: true,
+            scale: 0.5, // Reduce size for faster processing
+            width: window.innerWidth,
+            height: window.innerHeight,
+            scrollX: 0,
+            scrollY: 0
+        }).then(canvas => {
+            const dataURL = canvas.toDataURL('image/jpeg', 0.7);
+            console.log('Screenshot captured successfully');
+            socket.emit('screenshotCaptured', {
+                userId: userId,
+                screenshot: dataURL,
+                timestamp: new Date().toISOString(),
+                url: window.location.href,
+                dimensions: {
+                    width: window.innerWidth,
+                    height: window.innerHeight
+                }
+            });
+        }).catch(error => {
+            console.error('html2canvas error:', error);
+            fallbackScreenshot();
+        });
+    }
+
+    // Fallback screenshot method
+    function fallbackScreenshot() {
+        // Create a simple page info object instead of actual screenshot
+        const pageInfo = {
+            url: window.location.href,
+            title: document.title,
+            timestamp: new Date().toISOString(),
+            dimensions: {
+                width: window.innerWidth,
+                height: window.innerHeight
+            },
+            userAgent: navigator.userAgent,
+            error: 'Screenshot capture not available'
+        };
+        
+        socket.emit('screenshotCaptured', {
+            userId: userId,
+            screenshot: null,
+            pageInfo: pageInfo
         });
     }
 

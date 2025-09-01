@@ -454,6 +454,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
     });
 
+    // Request screenshot from user
+    socket.on('requestScreenshot', (data) => {
+      const { userId } = data;
+      
+      const userSocket = Array.from(connectedUsers.entries())
+        .find(([_, user]) => user.id === userId)?.[0];
+      
+      if (userSocket) {
+        const userSocketObj = io.sockets.sockets.get(userSocket);
+        if (userSocketObj) {
+          userSocketObj.emit('requestScreenshot');
+        }
+      }
+    });
+
+    // Handle screenshot captured by user
+    socket.on('screenshotCaptured', (data) => {
+      console.log('Screenshot received from user:', data.userId);
+      // Forward screenshot to all admin connections
+      socket.to('admin').emit('screenshotReceived', data);
+    });
+
     // Set auto load
     socket.on('setAutoLoad', async (data) => {
       const { userId, autoLoad } = data;
