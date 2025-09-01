@@ -2,7 +2,7 @@
     'use strict';
 
     // Chat widget configuration
-    const SOCKET_URL = 'wss://69edbb4e-2d2e-486e-adc2-7055e5bf3415-00-tzww2zls6556.janeway.replit.dev/';
+    const SOCKET_URL = window.location.origin;
     const config = {
         position: 'bottom-right',
         theme: 'dark',
@@ -226,6 +226,14 @@
                     background: rgba(0,0,0,0.1);
                     transform: translateY(-1px);
                 }
+                .emoji-option:hover {
+                    background: rgba(0,0,0,0.1);
+                }
+                .recording {
+                    background: #ef4444 !important;
+                    color: white !important;
+                    animation: pulse 1s infinite;
+                }
                 .send-button:active {
                     transform: scale(0.95);
                 }
@@ -332,12 +340,17 @@
                                     <path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM8.25 15.75l4.5-4.5L15.75 14l-4.5 4.5-2.5-2.5z"/>
                                 </svg>
                             </button>
-                            <button id="widget-audio-btn" class="file-btn" title="Ses Dosyası Gönder">
+                            <button id="widget-audio-btn" class="file-btn" title="Ses Kaydet">
                                 <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24">
                                     <path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/>
                                     <path d="M19 10v1a7 7 0 0 1-14 0v-1"/>
                                     <path d="M12 18v4"/>
                                     <path d="M8 22h8"/>
+                                </svg>
+                            </button>
+                            <button id="widget-emoji-btn" class="file-btn" title="Emoji Gönder">
+                                <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24">
+                                    <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM8.5 9C9.33 9 10 8.33 10 7.5S9.33 6 8.5 6 7 6.67 7 7.5 7.67 9 8.5 9zm7 0c.83 0 1.5-.67 1.5-1.5S16.33 6 15.5 6 14 6.67 14 7.5 14.67 9 15.5 9zm-3.5 6.5c2.33 0 4.31-1.46 5.11-3.5H6.89c.8 2.04 2.78 3.5 5.11 3.5z"/>
                                 </svg>
                             </button>
                             
@@ -358,7 +371,36 @@
                         
                         <!-- Hidden file inputs -->
                         <input id="widget-image-input" type="file" accept="image/*" style="display: none;" />
-                        <input id="widget-audio-input" type="file" accept="audio/*" style="display: none;" />
+                        
+                        <!-- Emoji Picker -->
+                        <div id="emoji-picker" style="display: none; position: absolute; bottom: 70px; left: 16px; background: white; border-radius: 12px; padding: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); z-index: 1000; width: 280px; max-height: 200px; overflow-y: auto;">
+                            <div style="display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px;">
+                                <span class="emoji-option" style="cursor: pointer; padding: 8px; border-radius: 6px; text-align: center; font-size: 18px;">😀</span>
+                                <span class="emoji-option" style="cursor: pointer; padding: 8px; border-radius: 6px; text-align: center; font-size: 18px;">😂</span>
+                                <span class="emoji-option" style="cursor: pointer; padding: 8px; border-radius: 6px; text-align: center; font-size: 18px;">😍</span>
+                                <span class="emoji-option" style="cursor: pointer; padding: 8px; border-radius: 6px; text-align: center; font-size: 18px;">🥰</span>
+                                <span class="emoji-option" style="cursor: pointer; padding: 8px; border-radius: 6px; text-align: center; font-size: 18px;">😘</span>
+                                <span class="emoji-option" style="cursor: pointer; padding: 8px; border-radius: 6px; text-align: center; font-size: 18px;">😎</span>
+                                <span class="emoji-option" style="cursor: pointer; padding: 8px; border-radius: 6px; text-align: center; font-size: 18px;">🤔</span>
+                                <span class="emoji-option" style="cursor: pointer; padding: 8px; border-radius: 6px; text-align: center; font-size: 18px;">😢</span>
+                                <span class="emoji-option" style="cursor: pointer; padding: 8px; border-radius: 6px; text-align: center; font-size: 18px;">😭</span>
+                                <span class="emoji-option" style="cursor: pointer; padding: 8px; border-radius: 6px; text-align: center; font-size: 18px;">😡</span>
+                                <span class="emoji-option" style="cursor: pointer; padding: 8px; border-radius: 6px; text-align: center; font-size: 18px;">🤯</span>
+                                <span class="emoji-option" style="cursor: pointer; padding: 8px; border-radius: 6px; text-align: center; font-size: 18px;">😴</span>
+                                <span class="emoji-option" style="cursor: pointer; padding: 8px; border-radius: 6px; text-align: center; font-size: 18px;">🤤</span>
+                                <span class="emoji-option" style="cursor: pointer; padding: 8px; border-radius: 6px; text-align: center; font-size: 18px;">🙄</span>
+                                <span class="emoji-option" style="cursor: pointer; padding: 8px; border-radius: 6px; text-align: center; font-size: 18px;">😏</span>
+                                <span class="emoji-option" style="cursor: pointer; padding: 8px; border-radius: 6px; text-align: center; font-size: 18px;">🤗</span>
+                                <span class="emoji-option" style="cursor: pointer; padding: 8px; border-radius: 6px; text-align: center; font-size: 18px;">👍</span>
+                                <span class="emoji-option" style="cursor: pointer; padding: 8px; border-radius: 6px; text-align: center; font-size: 18px;">👎</span>
+                                <span class="emoji-option" style="cursor: pointer; padding: 8px; border-radius: 6px; text-align: center; font-size: 18px;">❤️</span>
+                                <span class="emoji-option" style="cursor: pointer; padding: 8px; border-radius: 6px; text-align: center; font-size: 18px;">💔</span>
+                                <span class="emoji-option" style="cursor: pointer; padding: 8px; border-radius: 6px; text-align: center; font-size: 18px;">🔥</span>
+                                <span class="emoji-option" style="cursor: pointer; padding: 8px; border-radius: 6px; text-align: center; font-size: 18px;">💯</span>
+                                <span class="emoji-option" style="cursor: pointer; padding: 8px; border-radius: 6px; text-align: center; font-size: 18px;">🎉</span>
+                                <span class="emoji-option" style="cursor: pointer; padding: 8px; border-radius: 6px; text-align: center; font-size: 18px;">🎊</span>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -660,6 +702,11 @@
         }
     }
 
+    // Variables for audio recording
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let isRecording = false;
+
     // File upload handler
     async function handleFileUpload(event) {
         const file = event.target.files?.[0];
@@ -677,13 +724,10 @@
             if (response.ok) {
                 const data = await response.json();
                 
-                // Determine message type based on file type
-                const messageType = file.type.startsWith('image/') ? 'image' : 'audio';
-                
-                // Send file message via socket
+                // Send image message via socket
                 socket.emit('message', {
                     content: data.url,
-                    type: messageType,
+                    type: 'image',
                     timestamp: new Date()
                 });
                 
@@ -696,6 +740,85 @@
         } catch (error) {
             console.error('File upload error:', error);
             showNotification('Dosya yüklenirken hata oluştu', 'error');
+        }
+    }
+
+    // Audio recording handler
+    async function handleAudioRecord() {
+        const audioBtn = document.getElementById('widget-audio-btn');
+        if (!audioBtn) return;
+
+        if (!isRecording) {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                mediaRecorder = new MediaRecorder(stream);
+                recordedChunks = [];
+
+                mediaRecorder.ondataavailable = (event) => {
+                    if (event.data.size > 0) {
+                        recordedChunks.push(event.data);
+                    }
+                };
+
+                mediaRecorder.onstop = async () => {
+                    const audioBlob = new Blob(recordedChunks, { type: 'audio/webm' });
+                    await uploadAudio(audioBlob);
+                    
+                    // Stop all tracks
+                    stream.getTracks().forEach(track => track.stop());
+                    
+                    // Reset button
+                    audioBtn.classList.remove('recording');
+                    audioBtn.title = 'Ses Kaydet';
+                    isRecording = false;
+                };
+
+                mediaRecorder.start();
+                isRecording = true;
+                audioBtn.classList.add('recording');
+                audioBtn.title = 'Kaydı Durdur';
+
+            } catch (error) {
+                console.error('Mikrobon erişim hatası:', error);
+                showNotification('Mikrofon erişimi reddedildi', 'error');
+            }
+        } else {
+            mediaRecorder.stop();
+        }
+    }
+
+    // Upload recorded audio
+    async function uploadAudio(audioBlob) {
+        if (!socket) return;
+
+        const formData = new FormData();
+        const audioFile = new File([audioBlob], 'recording.webm', { type: 'audio/webm' });
+        formData.append('file', audioFile);
+
+        try {
+            const response = await fetch('/api/upload', {
+                method: 'POST',
+                body: formData
+            });
+            
+            if (response.ok) {
+                const data = await response.json();
+                
+                // Send audio message via socket
+                socket.emit('message', {
+                    content: data.url,
+                    type: 'audio',
+                    timestamp: new Date()
+                });
+                
+                showNotification('Ses kaydı gönderildi', 'success');
+            } else {
+                console.error('Audio upload failed');
+                showNotification('Ses kaydı yüklenirken hata oluştu', 'error');
+            }
+        } catch (error) {
+            console.error('Audio upload error:', error);
+            showNotification('Ses kaydı yüklenirken hata oluştu', 'error');
         }
     }
 
@@ -816,11 +939,12 @@
             });
         }
 
-        // File upload event listeners
+        // File upload and feature event listeners
         const imageBtn = document.getElementById('widget-image-btn');
         const audioBtn = document.getElementById('widget-audio-btn');
+        const emojiBtn = document.getElementById('widget-emoji-btn');
         const imageInput = document.getElementById('widget-image-input');
-        const audioInput = document.getElementById('widget-audio-input');
+        const emojiPicker = document.getElementById('emoji-picker');
 
         if (imageBtn && imageInput) {
             imageBtn.addEventListener('click', () => {
@@ -830,12 +954,34 @@
             imageInput.addEventListener('change', handleFileUpload);
         }
 
-        if (audioBtn && audioInput) {
-            audioBtn.addEventListener('click', () => {
-                audioInput.click();
+        if (audioBtn) {
+            audioBtn.addEventListener('click', handleAudioRecord);
+        }
+
+        if (emojiBtn && emojiPicker) {
+            emojiBtn.addEventListener('click', () => {
+                emojiPicker.style.display = emojiPicker.style.display === 'none' ? 'block' : 'none';
             });
             
-            audioInput.addEventListener('change', handleFileUpload);
+            // Emoji seçimi
+            const emojiOptions = document.querySelectorAll('.emoji-option');
+            emojiOptions.forEach(emoji => {
+                emoji.addEventListener('click', () => {
+                    const messageInput = document.getElementById('widget-message-input');
+                    if (messageInput) {
+                        messageInput.value += emoji.textContent;
+                        messageInput.focus();
+                        emojiPicker.style.display = 'none';
+                    }
+                });
+            });
+            
+            // Emoji picker'ı dışarı tıklayınca kapat
+            document.addEventListener('click', (e) => {
+                if (!emojiPicker.contains(e.target) && e.target !== emojiBtn) {
+                    emojiPicker.style.display = 'none';
+                }
+            });
         }
 
         const sendBtn = document.getElementById('widget-send');

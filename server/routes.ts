@@ -186,6 +186,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       io.emit('connectedUsers', users.filter(u => u.isOnline));
       
       console.log(`User joined: ${user.username} (${user.id})`);
+      
+      // Auto-enable chat for all users (autoload system)
+      socket.emit('initChat');
     });
 
     // Handle user logout (when switching accounts)
