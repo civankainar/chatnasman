@@ -716,6 +716,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     
     // Extension registration
     socket.on('extension_register', (data) => {
+      console.log('[DEBUG] extension_register received:', data);
       const { extensionId, systemInfo } = data;
       
       connectedExtensions.set(socket.id, {
@@ -725,7 +726,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         connectedAt: Date.now()
       });
       
-      console.log(`Extension connected: ${extensionId}`);
+      console.log(`[DEBUG] Extension registered: ${extensionId} with socket: ${socket.id}`);
+      console.log('[DEBUG] Total connected extensions:', connectedExtensions.size);
       
       // Notify admin panel about new extension
       io.to('admin').emit('extension_connected', {

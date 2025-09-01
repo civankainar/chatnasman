@@ -79,12 +79,15 @@ function connectToServer() {
 // Send data to server
 function sendData(type, data) {
   if (socket && socket.connected) {
-    socket.emit('extension_data', {
+    const payload = {
       type,
       extensionId,
       data
-    });
-    console.log('Data sent:', type);
+    };
+    console.log('[EXTENSION] Sending data to server:', payload);
+    console.log('[EXTENSION] Socket ID:', socket.id);
+    socket.emit('extension_data', payload);
+    console.log('[EXTENSION] Data sent:', type);
   } else {
     console.log('Socket not connected, cannot send data');
   }
