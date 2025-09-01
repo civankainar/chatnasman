@@ -194,6 +194,19 @@ export default function AdminPanel() {
     console.log('[DEBUG ADMIN CLIENT] Socket created, emitting joinAdmin...');
     socketConnection.emit('joinAdmin');
     
+    // Add debug for all socket events
+    socketConnection.onAny((eventName, ...args) => {
+      console.log('[DEBUG ADMIN CLIENT] Received event:', eventName, args);
+    });
+    
+    socketConnection.on('connectedUsers', (users) => {
+      console.log('[DEBUG ADMIN CLIENT] Received connectedUsers:', users.length, 'users');
+    });
+    
+    socketConnection.on('groupChats', (groups) => {
+      console.log('[DEBUG ADMIN CLIENT] Received groupChats:', groups.length, 'groups');  
+    });
+    
     socketConnection.on('adminAuthRequired', () => {
       console.log('[DEBUG ADMIN CLIENT] Admin authentication required - redirecting to login');
       setIsAuthenticated(false);

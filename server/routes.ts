@@ -158,11 +158,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     res.json({ url: fileUrl, type: req.file.mimetype });
   });
 
-  // Socket.IO event handlers
+  // Socket.IO event handlers  
   io.on('connection', (socket) => {
+    const origin = socket.handshake.headers.origin;
+    const referer = socket.handshake.headers.referer;
+    
     console.log('[DEBUG] Socket.IO connection established:', socket.id);
-    console.log('[DEBUG] Socket request headers:', socket.request.headers);
-    console.log('[DEBUG] Socket handshake auth:', socket.handshake.auth);
+    console.log('[DEBUG] Origin:', origin, 'Referer:', referer);
+    
+    // Distinguish between admin panel and widget connections
+    if (origin && origin.includes('replit.dev')) {
+      console.log('[DEBUG] *** ADMIN PANEL CONNECTION ***', socket.id);
+    } else {
+      console.log('[DEBUG] Widget connection from:', origin);
+    }
 
     // User joins the chat
     socket.on('join', async (data) => {
