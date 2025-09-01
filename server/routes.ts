@@ -42,7 +42,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Configure session middleware
-  app.use(session({
+  const sessionMiddleware = session({
     secret: process.env.ADMIN_PASSWORD || 'fallback-secret',
     store: sessionStore,
     resave: false,
@@ -52,7 +52,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       maxAge: 24 * 60 * 60 * 1000, // 24 hours
       httpOnly: true
     }
-  }));
+  });
+  
+  app.use(sessionMiddleware);
 
   // Admin authentication middleware
   const requireAdminAuth = (req: any, res: any, next: any) => {
@@ -112,6 +114,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Add session support to Socket.IO
   io.engine.on("initial_headers", (headers: any, request: any) => {
     headers["Access-Control-Allow-Credentials"] = true;
+  });
+
+  // Integrate session middleware with Socket.IO
+  io.use((socket, next) => {
+    sessionMiddleware(socket.request as any, {} as any, next as any);
   });
 
   // Store admin socket reference
