@@ -685,7 +685,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (extensionSocket) {
         const targetSocket = io.sockets.sockets.get(extensionSocket);
         if (targetSocket) {
-          targetSocket.emit('command', command);
+          targetSocket.emit('extension_command', command);
           console.log(`Command sent to extension ${targetExtensionId}: ${command.action}`);
         }
       } else {
