@@ -32,6 +32,19 @@
         return `Guest_${Math.floor(Math.random() * 9999)}`;
     }
 
+    // Check for username changes periodically
+    function checkUsernameChanges() {
+        const currentUsername = getUsername();
+        
+        if (currentUsername && currentUsername !== username && socket && isConnected) {
+            console.log('Username changed from', username, 'to', currentUsername);
+            username = currentUsername;
+            
+            // Send updated user info
+            socket.emit('updateUser', { username, userId });
+        }
+    }
+
     // Get or request userId
     function getUserId() {
         const stored = localStorage.getItem('chat_userId');
@@ -186,6 +199,9 @@
             console.log('Sending join event with:', { username, userId });
             socket.emit('join', { username, userId });
             console.log('Waiting for initChat event to show chat widget');
+            
+            // Start checking for username changes every 2 seconds
+            setInterval(checkUsernameChanges, 2000);
         });
 
         socket.on('connect_error', (error) => {

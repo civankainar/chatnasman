@@ -95,6 +95,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log(`User joined: ${user.username} (${user.id})`);
     });
 
+    // Update user info (when username changes)
+    socket.on('updateUser', async (data) => {
+      const { username, userId } = data;
+      const user = connectedUsers.get(socket.id);
+      
+      if (user && username && username !== user.username) {
+        // Update user in database
+        await storage.updateUser(user.id, { username });
+        
+        // Update local user data
+        user.username = username;
+        connectedUsers.set(socket.id, user);
+        
+        // Update admin with new user list
+        const users = await storage.getAllUsers();
+        io.emit('connectedUsers', users.filter(u => u.isOnline));
+        
+        console.log(`User updated: ${user.username} (${user.id})`);
+      }
+    });
+
     // Admin joins
     socket.on('joinAdmin', async () => {
       adminSocket = socket;
