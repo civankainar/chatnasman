@@ -68,6 +68,7 @@ export default function AdminPanel() {
   const [unreadMessages, setUnreadMessages] = useState<Record<string, number>>({});
   
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const selectedUserRef = useRef<User | null>(null);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -86,6 +87,12 @@ export default function AdminPanel() {
     });
 
     socketConnection.on('newMessage', (message: Message) => {
+      // Only add message to chat if it's for the currently selected user
+      const currentSelectedUser = selectedUserRef.current;
+      if (currentSelectedUser && (message.senderId === currentSelectedUser.id || message.receiverId === currentSelectedUser.id)) {
+        setMessages(prev => [...prev, message]);
+      }
+      
       // Update unread count for all incoming messages
       if (message.senderId) {
         setUnreadMessages(prev => ({
@@ -131,6 +138,7 @@ export default function AdminPanel() {
 
   // Update unread count when user is selected
   useEffect(() => {
+    selectedUserRef.current = selectedUser;
     if (selectedUser) {
       setUnreadMessages(prev => ({
         ...prev,
