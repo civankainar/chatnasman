@@ -257,7 +257,9 @@
         });
 
         socket.on('newMessage', (message) => {
-            addMessage(message, false);
+            // Determine if message is from current user or admin
+            const isFromCurrentUser = message.senderId === userId;
+            addMessage(message, isFromCurrentUser);
             const chatWindow = document.getElementById('chat-window');
             if (chatWindow && chatWindow.style.display === 'none') {
                 unreadCount++;
@@ -277,7 +279,9 @@
         socket.on('chatHistory', (history) => {
             console.log('Chat history received:', history.length, 'messages');
             history.forEach(message => {
-                addMessage(message, false);
+                // Determine if message is from current user
+                const isFromCurrentUser = message.senderId === userId;
+                addMessage(message, isFromCurrentUser);
             });
         });
 
