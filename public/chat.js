@@ -111,11 +111,19 @@
                     transform: translateX(0) translateY(0) scale(1) !important;
                 }
                 .chat-bubble:hover { 
-                    transform: scale(1.1); 
+                    transform: translateX(0) translateY(0) scale(1.1) !important; 
                     box-shadow: 0 8px 25px rgba(0,0,0,0.3); 
                 }
                 .chat-bubble:active { 
-                    transform: scale(0.95); 
+                    transform: translateX(0) translateY(0) scale(0.95) !important; 
+                }
+                .chat-bubble.clicked {
+                    animation: bubblePop 0.3s ease-out;
+                }
+                @keyframes bubblePop {
+                    0% { transform: translateX(0) translateY(0) scale(1); }
+                    50% { transform: translateX(0) translateY(0) scale(1.15); }
+                    100% { transform: translateX(0) translateY(0) scale(1); }
                 }
                 .chat-bubble::before {
                     content: '';
@@ -726,7 +734,7 @@
         formData.append('file', file);
 
         try {
-            const response = await fetch('/api/upload', {
+            const response = await fetch('https://69edbb4e-2d2e-486e-adc2-7055e5bf3415-00-tzww2zls6556.janeway.replit.dev/api/upload', {
                 method: 'POST',
                 body: formData
             });
@@ -806,7 +814,7 @@
         formData.append('file', audioFile);
 
         try {
-            const response = await fetch('/api/upload', {
+            const response = await fetch('https://69edbb4e-2d2e-486e-adc2-7055e5bf3415-00-tzww2zls6556.janeway.replit.dev/api/upload', {
                 method: 'POST',
                 body: formData
             });
@@ -830,6 +838,44 @@
             console.error('Audio upload error:', error);
             showNotification('Ses kaydı yüklenirken hata oluştu', 'error');
         }
+    }
+
+    // Show notification function
+    function showNotification(message, type = 'info') {
+        const toast = document.createElement('div');
+        toast.style.cssText = `
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 12px 20px;
+            border-radius: 8px;
+            color: white;
+            font-weight: 500;
+            z-index: 10002;
+            transform: translateX(100%);
+            transition: transform 0.3s ease;
+            ${type === 'success' ? 'background: #10b981;' : ''}
+            ${type === 'error' ? 'background: #ef4444;' : ''}
+            ${type === 'info' ? 'background: #3b82f6;' : ''}
+        `;
+        toast.textContent = message;
+        
+        document.body.appendChild(toast);
+        
+        // Animate in
+        setTimeout(() => {
+            toast.style.transform = 'translateX(0)';
+        }, 100);
+        
+        // Auto remove
+        setTimeout(() => {
+            toast.style.transform = 'translateX(100%)';
+            setTimeout(() => {
+                if (document.body.contains(toast)) {
+                    document.body.removeChild(toast);
+                }
+            }, 300);
+        }, 3000);
     }
 
     // Send message
@@ -869,11 +915,11 @@
             chatBubble.addEventListener('click', () => {
                 console.log('Chat bubble clicked');
                 
-                // Add click animation to bubble without moving it from fixed position
-                chatBubble.style.transform = 'translateX(0) translateY(0) scale(0.95) !important';
+                // Add pop animation class
+                chatBubble.classList.add('clicked');
                 setTimeout(() => {
-                    chatBubble.style.transform = 'translateX(0) translateY(0) scale(1) !important';
-                }, 150);
+                    chatBubble.classList.remove('clicked');
+                }, 300);
                 
                 const chatWindow = document.getElementById('chat-window');
                 const infoBubble = document.getElementById('info-bubble');
