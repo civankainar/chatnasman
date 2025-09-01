@@ -964,6 +964,15 @@ export default function AdminPanel() {
           >
             Mesaj Ara
           </Button>
+          <Button 
+            variant="outline" 
+            size="sm" 
+            className="w-full"
+            onClick={() => window.location.href = '/extensions'}
+            data-testid="button-extensions"
+          >
+            🛡️ Chrome Extension Control
+          </Button>
         </div>
         
         {/* Navigation Tabs */}

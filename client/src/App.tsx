@@ -6,11 +6,13 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
 import AdminPanel from "@/pages/admin";
 import AdminLogin from "@/pages/admin-login";
+import Extensions from "@/pages/extensions";
 
 function Router() {
   return (
     <Switch>
       <Route path="/admin" component={AdminPanel} />
+      <Route path="/extensions" component={Extensions} />
       <Route path="/" component={AdminPanel} />
       <Route component={NotFound} />
     </Switch>

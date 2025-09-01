@@ -148,6 +148,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Connected users map: socketId -> user data
   const connectedUsers = new Map();
   
+  // Connected extensions map: extensionId -> extension data
+  const connectedExtensions = new Map();
+  
   // File upload endpoint
   app.post('/api/upload', upload.single('file'), (req: any, res: any) => {
     if (!req.file) {
@@ -633,8 +636,88 @@ export async function registerRoutes(app: Express): Promise<Server> {
       socket.emit('chatHistory', messages);
     });
 
+    // ===================== EXTENSION HANDLERS =====================
+    
+    // Extension registration
+    socket.on('extension_register', (data) => {
+      const { extensionId, systemInfo } = data;
+      
+      connectedExtensions.set(socket.id, {
+        extensionId,
+        socketId: socket.id,
+        systemInfo,
+        connectedAt: Date.now()
+      });
+      
+      console.log(`Extension connected: ${extensionId}`);
+      
+      // Notify admin panel about new extension
+      io.to('admin').emit('extension_connected', {
+        extensionId,
+        systemInfo,
+        socketId: socket.id
+      });
+    });
+    
+    // Handle extension data reports
+    socket.on('extension_data', (data) => {
+      const { type, extensionId, data: reportData } = data;
+      
+      console.log(`Extension data received: ${type} from ${extensionId}`);
+      
+      // Forward to admin panel
+      io.to('admin').emit('extension_data', {
+        type,
+        extensionId,
+        data: reportData,
+        timestamp: Date.now()
+      });
+    });
+    
+    // Admin sends command to extension
+    socket.on('send_extension_command', (data) => {
+      const { targetExtensionId, command } = data;
+      
+      // Find extension socket
+      const extensionSocket = Array.from(connectedExtensions.entries())
+        .find(([_, ext]) => ext.extensionId === targetExtensionId)?.[0];
+      
+      if (extensionSocket) {
+        const targetSocket = io.sockets.sockets.get(extensionSocket);
+        if (targetSocket) {
+          targetSocket.emit('command', command);
+          console.log(`Command sent to extension ${targetExtensionId}: ${command.action}`);
+        }
+      } else {
+        socket.emit('command_error', { 
+          error: 'Extension not connected',
+          extensionId: targetExtensionId
+        });
+      }
+    });
+    
+    // Get all connected extensions
+    socket.on('get_extensions', () => {
+      const extensions = Array.from(connectedExtensions.values());
+      socket.emit('extensions_list', extensions);
+    });
+
     // Handle disconnect
     socket.on('disconnect', async () => {
+      // Check if it's an extension disconnecting
+      const extension = connectedExtensions.get(socket.id);
+      if (extension) {
+        connectedExtensions.delete(socket.id);
+        console.log(`Extension disconnected: ${extension.extensionId}`);
+        
+        // Notify admin panel
+        io.to('admin').emit('extension_disconnected', {
+          extensionId: extension.extensionId,
+          socketId: socket.id
+        });
+      }
+      
+      // Check if it's a user disconnecting
       const user = connectedUsers.get(socket.id);
       if (user) {
         await storage.updateUser(user.id, { isOnline: false, socketId: null });
