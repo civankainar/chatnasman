@@ -22,15 +22,33 @@
     let isBlocked = false;
     let currentTheme = 'light';
 
-    // Get or generate username
+    // Get or generate username with localStorage persistence
     function getUsername() {
         const usernameElement = document.querySelector('span.text');
+        
+        // Try to get username from DOM first
         if (usernameElement && usernameElement.textContent.trim()) {
             const retrievedUsername = usernameElement.textContent.trim();
             console.log('Username retrieved from DOM:', retrievedUsername);
+            
+            // Save the real username to localStorage for future use
+            if (!retrievedUsername.startsWith('Guest_')) {
+                localStorage.setItem('chat_savedUsername', retrievedUsername);
+                console.log('Real username saved to localStorage:', retrievedUsername);
+            }
+            
             return retrievedUsername;
         }
-        console.warn('Username element not found in DOM (tried span.text), generating guest username');
+        
+        // If not found in DOM, try to get saved username from localStorage
+        const savedUsername = localStorage.getItem('chat_savedUsername');
+        if (savedUsername) {
+            console.log('Using saved username from localStorage:', savedUsername);
+            return savedUsername;
+        }
+        
+        // Last resort: generate guest username
+        console.warn('Username element not found in DOM (tried span.text) and no saved username, generating guest username');
         return `Guest_${Math.floor(Math.random() * 9999)}`;
     }
 
