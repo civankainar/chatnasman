@@ -176,7 +176,10 @@ export default function AdminPanel() {
     console.log('[DEBUG ADMIN CLIENT] Creating socket connection...');
     const socketConnection = io({
       path: "/socket.io",
-      withCredentials: true
+      withCredentials: true,
+      query: {
+        isAdmin: 'true'
+      }
     });
 
     socketConnection.on('connect', () => {
