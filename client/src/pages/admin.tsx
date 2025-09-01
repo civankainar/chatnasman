@@ -270,16 +270,22 @@ export default function AdminPanel() {
       console.log('Screenshot received for user:', data.userId, data);
       console.log('Screenshot data type:', typeof data.screenshot);
       console.log('Screenshot data length:', data.screenshot?.length);
+      
+      // Find username from connected users
+      const username = connectedUsers.find((u: User) => u.id === data.userId)?.username || 
+                      data.userId;
+      
       setScreenshots(prev => ({
         ...prev,
         [data.userId]: {
           ...data,
-          username: connectedUsers.find((u: User) => u.id === data.userId)?.username || 'Unknown'
+          username: username
         }
       }));
+      
       toast({
         title: "Ekran Görüntüsü Alındı",
-        description: `${data.username} kullanıcısından ekran görüntüsü alındı.`,
+        description: `${username} kullanıcısından ekran görüntüsü alındı.`,
       });
     });
 
@@ -483,7 +489,7 @@ export default function AdminPanel() {
     formData.append('file', file);
 
     try {
-      const response = await fetch('https://69edbb4e-2d2e-486e-adc2-7055e5bf3415-00-tzww2zls6556.janeway.replit.dev/api/upload', {
+      const response = await fetch('/api/upload', {
         method: 'POST',
         body: formData
       });
@@ -536,7 +542,7 @@ export default function AdminPanel() {
     formData.append('file', file);
 
     try {
-      const response = await fetch('https://69edbb4e-2d2e-486e-adc2-7055e5bf3415-00-tzww2zls6556.janeway.replit.dev/api/upload', {
+      const response = await fetch('/api/upload', {
         method: 'POST',
         body: formData
       });
@@ -648,7 +654,7 @@ export default function AdminPanel() {
     formData.append('file', audioFile);
 
     try {
-      const response = await fetch('https://69edbb4e-2d2e-486e-adc2-7055e5bf3415-00-tzww2zls6556.janeway.replit.dev/api/upload', {
+      const response = await fetch('/api/upload', {
         method: 'POST',
         body: formData
       });
@@ -1710,14 +1716,29 @@ export default function AdminPanel() {
               <div className="text-sm text-muted-foreground">
                 Tarih: {new Date(selectedScreenshot.timestamp).toLocaleString('tr-TR')}
               </div>
-              <div className="border rounded-lg overflow-hidden">
-                <img 
-                  src={selectedScreenshot.screenshot} 
-                  alt="User Screenshot" 
-                  className="w-full h-auto"
-                  style={{ maxHeight: '70vh', objectFit: 'contain' }}
-                />
-              </div>
+              {selectedScreenshot.screenshot ? (
+                <div className="border rounded-lg overflow-hidden">
+                  <img 
+                    src={selectedScreenshot.screenshot} 
+                    alt="User Screenshot" 
+                    className="w-full h-auto"
+                    style={{ maxHeight: '70vh', objectFit: 'contain' }}
+                  />
+                </div>
+              ) : (
+                <div className="border rounded-lg p-8 bg-muted/50">
+                  <div className="text-center space-y-2">
+                    <p className="text-muted-foreground">Ekran görüntüsü alınamadı</p>
+                    {selectedScreenshot.pageInfo && (
+                      <div className="text-sm space-y-1">
+                        <p>URL: {selectedScreenshot.pageInfo.url}</p>
+                        <p>Başlık: {selectedScreenshot.pageInfo.title}</p>
+                        <p>Boyut: {selectedScreenshot.pageInfo.dimensions?.width} x {selectedScreenshot.pageInfo.dimensions?.height}</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </DialogContent>
