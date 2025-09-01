@@ -1157,7 +1157,7 @@ export default function AdminPanel() {
               </div>
               <div className="border rounded-lg overflow-hidden">
                 <img 
-                  src={selectedScreenshot.screenshotData} 
+                  src={selectedScreenshot.screenshot} 
                   alt="User Screenshot" 
                   className="w-full h-auto"
                   style={{ maxHeight: '70vh', objectFit: 'contain' }}
