@@ -167,17 +167,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
     console.log('[DEBUG] Origin:', origin, 'Referer:', referer);
     
     // Distinguish between admin panel and widget connections
-    if (origin && origin.includes('replit.dev')) {
-      console.log('[DEBUG] *** ADMIN PANEL CONNECTION ***', socket.id);
-    } else {
-      console.log('[DEBUG] Widget connection from:', origin);
-    }
+    console.log('[DEBUG] Full headers for origin detection:', {
+      origin, 
+      referer,
+      host: req.headers.host,
+      userAgent: req.headers['user-agent']?.slice(0, 50)
+    });
     
-    // Debug all events from this socket for admin connections
-    if (origin && origin.includes('replit.dev')) {
+    // Check if this is admin panel connection (from same host as server)
+    const isAdminConnection = (
+      !origin || // Direct navigation to admin panel
+      origin.includes('replit.dev') ||
+      (referer && referer.includes('/admin')) ||
+      (req.headers.host && origin?.includes(req.headers.host))
+    );
+    
+    if (isAdminConnection) {
+      console.log('[DEBUG] *** ADMIN PANEL CONNECTION *** socket:', socket.id);
       socket.onAny((eventName, ...args) => {
         console.log('[DEBUG] Admin socket event received:', eventName, 'from socket:', socket.id);
       });
+    } else {
+      console.log('[DEBUG] Widget connection from:', origin);
     }
 
     // User joins the chat
