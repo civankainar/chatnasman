@@ -8,6 +8,7 @@ export const users = pgTable("users", {
   username: text("username").notNull(),
   socketId: text("socket_id"),
   isOnline: boolean("is_online").default(false),
+  url: text("url"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 

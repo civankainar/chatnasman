@@ -33,6 +33,7 @@ interface User {
   username: string;
   socketId?: string;
   isOnline: boolean;
+  url?: string;
 }
 
 interface Message {
@@ -75,6 +76,7 @@ export default function AdminPanel() {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
   const [isListFrozen, setIsListFrozen] = useState(false);
   const [frozenUsers, setFrozenUsers] = useState<User[]>([]);
+  const [userFilter, setUserFilter] = useState("");
   
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const selectedUserRef = useRef<User | null>(null);
@@ -251,6 +253,13 @@ export default function AdminPanel() {
   };
 
   const displayedUsers = isListFrozen ? frozenUsers : connectedUsers;
+  
+  // Filter users based on search term
+  const filteredUsers = displayedUsers.filter(user => 
+    user.username.toLowerCase().includes(userFilter.toLowerCase()) ||
+    user.id.toLowerCase().includes(userFilter.toLowerCase()) ||
+    (user.url && user.url.toLowerCase().includes(userFilter.toLowerCase()))
+  );
 
   const handleUserSelect = async (user: User) => {
     setSelectedUser(user);
@@ -671,11 +680,26 @@ export default function AdminPanel() {
                   Liste donduruldu. Seçim yapmak için güvenli.
                 </p>
               )}
+              {/* Filter Input */}
+              <div className="mt-3">
+                <Input
+                  placeholder="Kullanıcı ara... (isim, ID, URL)"
+                  value={userFilter}
+                  onChange={(e) => setUserFilter(e.target.value)}
+                  className="text-sm"
+                  data-testid="input-user-filter"
+                />
+                {userFilter && (
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {filteredUsers.length} kullanıcı bulundu
+                  </p>
+                )}
+              </div>
             </div>
             
             <ScrollArea className="flex-1">
               <div className="p-4 space-y-2">
-                {displayedUsers.map((user) => (
+                {filteredUsers.map((user) => (
                 <div
                   key={user.id}
                   className={`flex items-center justify-between p-3 rounded-lg cursor-pointer transition-colors border border-transparent hover:border-border ${
@@ -693,6 +717,11 @@ export default function AdminPanel() {
                     <div>
                       <div className="font-medium text-sm">{user.username}</div>
                       <div className="text-xs text-muted-foreground">ID: {user.id.slice(0, 8)}...</div>
+                      {user.url && (
+                        <div className="text-xs text-muted-foreground truncate max-w-32" title={user.url}>
+                          📍 {new URL(user.url).hostname || user.url}
+                        </div>
+                      )}
                     </div>
                   </div>
                   <div className="flex items-center space-x-2">

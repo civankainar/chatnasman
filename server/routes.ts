@@ -142,6 +142,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     socket.on('join', async (data) => {
       const { username, userId } = data;
       
+      // Get URL from referer header
+      const userUrl = socket.request.headers.referer || 'Unknown URL';
+      
       let user;
       if (userId) {
         user = await storage.getUser(userId);
@@ -152,12 +155,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
             await storage.updateUser(userId, { 
               username: username,
               socketId: socket.id, 
-              isOnline: true 
+              isOnline: true,
+              url: userUrl
             });
             user.username = username; // Update local copy
             console.log(`Username updated: ${user.username} (${user.id})`);
           } else {
-            await storage.updateUser(userId, { socketId: socket.id, isOnline: true });
+            await storage.updateUser(userId, { socketId: socket.id, isOnline: true, url: userUrl });
             console.log(`User reconnected with same username: ${user.username}`);
           }
         }
@@ -171,6 +175,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           socketId: socket.id,
           isOnline: true
         });
+        // Update with URL separately since it's not in the schema yet
+        user = await storage.updateUser(user.id, { url: userUrl }) || user;
         
         // Send userId back to client
         socket.emit('assignUserId', { userId: user.id });
