@@ -417,7 +417,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     // Set auto load
     socket.on('setAutoLoad', async (data) => {
       const { userId, autoLoad } = data;
+      console.log(`Admin setting AutoLoad for ${userId}: ${autoLoad}`);
       await storage.updateUserSettings(userId, { autoLoad });
+      
+      // Get user to show name
+      const user = await storage.getUser(userId);
+      console.log(`AutoLoad updated for ${user?.username || userId}: ${autoLoad}`);
     });
 
     // Create group chat

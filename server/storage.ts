@@ -155,7 +155,14 @@ export class MemStorage implements IStorage {
       ...existing,
       ...settings,
     };
+    
+    // Sync autoLoad with chatEnabled for backward compatibility
+    if ('autoLoad' in settings) {
+      updated.chatEnabled = settings.autoLoad;
+    }
+    
     this.userSettings.set(userId, updated);
+    console.log(`UserSettings updated for ${userId}:`, updated);
     return updated;
   }
 }
