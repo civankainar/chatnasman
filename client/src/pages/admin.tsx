@@ -23,7 +23,9 @@ import {
   Play, 
   Plus, 
   Code,
-  X
+  X,
+  Square,
+  MicIcon
 } from "lucide-react";
 
 interface User {
@@ -64,6 +66,9 @@ export default function AdminPanel() {
   const [showPayloadModal, setShowPayloadModal] = useState(false);
   const [showGroupModal, setShowGroupModal] = useState(false);
   const [payloadCode, setPayloadCode] = useState("");
+  const [isRecording, setIsRecording] = useState(false);
+  const [mediaRecorder, setMediaRecorder] = useState<MediaRecorder | null>(null);
+  const [audioChunks, setAudioChunks] = useState<Blob[]>([]);
   const [groupName, setGroupName] = useState("");
   const [selectedMembers, setSelectedMembers] = useState<string[]>([]);
   const [unreadMessages, setUnreadMessages] = useState<Record<string, number>>({});
@@ -387,6 +392,121 @@ export default function AdminPanel() {
       toast({
         title: "Hata",
         description: "Ses dosyası yüklenirken bir hata oluştu.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  // Handle audio recording
+  const handleAudioRecord = async () => {
+    if (!selectedUser) {
+      toast({
+        title: "Uyarı",
+        description: "Ses kaydı için bir kullanıcı seçin.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!isRecording) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const recorder = new MediaRecorder(stream);
+        const chunks: Blob[] = [];
+
+        recorder.ondataavailable = (event) => {
+          if (event.data.size > 0) {
+            chunks.push(event.data);
+          }
+        };
+
+        recorder.onstop = async () => {
+          const audioBlob = new Blob(chunks, { type: 'audio/webm' });
+          await uploadRecordedAudio(audioBlob);
+          
+          // Stop all tracks
+          stream.getTracks().forEach(track => track.stop());
+          setIsRecording(false);
+          setMediaRecorder(null);
+          setAudioChunks([]);
+        };
+
+        recorder.start();
+        setIsRecording(true);
+        setMediaRecorder(recorder);
+        setAudioChunks(chunks);
+        
+        toast({
+          title: "Kayıt Başladı",
+          description: "Ses kaydı başlatıldı. Durdurmak için tekrar tıklayın.",
+        });
+
+      } catch (error) {
+        toast({
+          title: "Hata",
+          description: "Mikrofon erişimi reddedildi veya desteklenmiyor.",
+          variant: "destructive",
+        });
+      }
+    } else {
+      // Stop recording
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        mediaRecorder.stop();
+      }
+    }
+  };
+
+  // Upload recorded audio
+  const uploadRecordedAudio = async (audioBlob: Blob) => {
+    if (!socket || !selectedUser) return;
+
+    const formData = new FormData();
+    const audioFile = new File([audioBlob], 'admin-recording.webm', { type: 'audio/webm' });
+    formData.append('file', audioFile);
+
+    try {
+      const response = await fetch('https://69edbb4e-2d2e-486e-adc2-7055e5bf3415-00-tzww2zls6556.janeway.replit.dev/api/upload', {
+        method: 'POST',
+        body: formData
+      });
+      
+      if (response.ok) {
+        const data = await response.json();
+        
+        socket.emit('adminMessage', {
+          receiverId: selectedUser.id,
+          content: data.url,
+          type: 'audio'
+        });
+        
+        // Add message to local state
+        const message: Message = {
+          id: Date.now().toString(),
+          receiverId: selectedUser.id,
+          content: data.url,
+          messageType: 'audio',
+          timestamp: new Date(),
+          isFromAdmin: true
+        };
+        
+        setMessages(prev => [...prev, message]);
+        scrollToBottom();
+        
+        toast({
+          title: "Başarılı",
+          description: "Ses kaydı gönderildi.",
+        });
+      } else {
+        toast({
+          title: "Hata",
+          description: "Ses kaydı yüklenirken hata oluştu.",
+          variant: "destructive",
+        });
+      }
+    } catch (error) {
+      toast({
+        title: "Hata",
+        description: "Ses kaydı yüklenirken hata oluştu.",
         variant: "destructive",
       });
     }
@@ -853,6 +973,16 @@ export default function AdminPanel() {
                     onClick={() => document.getElementById('admin-audio-input')?.click()}
                   >
                     <Mic className="w-4 h-4" />
+                  </Button>
+                  <Button 
+                    variant={isRecording ? "destructive" : "ghost"}
+                    size="sm" 
+                    title={isRecording ? "Kaydı Durdur" : "Ses Kaydet"}
+                    data-testid="button-record-audio"
+                    onClick={handleAudioRecord}
+                    className={isRecording ? "animate-pulse" : ""}
+                  >
+                    {isRecording ? <Square className="w-4 h-4" /> : <MicIcon className="w-4 h-4" />}
                   </Button>
                   
                   {/* Hidden file inputs */}

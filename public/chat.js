@@ -228,12 +228,12 @@
                 .file-btn {
                     background: rgba(0,0,0,0.05);
                     border: none;
-                    padding: 8px;
-                    border-radius: 8px;
+                    padding: 6px;
+                    border-radius: 6px;
                     cursor: pointer;
                     transition: all 0.2s;
                     color: hsl(0, 0%, 60%);
-                    margin-right: 8px;
+                    margin-right: 6px;
                     display: flex;
                     align-items: center;
                     justify-content: center;
@@ -373,7 +373,7 @@
                             <input
                                 id="widget-message-input"
                                 type="text"
-                                style="flex: 1; border: none; outline: none; background: transparent; padding: 12px 16px; font-size: 14px; color: hsl(0, 0%, 20%);"
+                                style="flex: 1; border: none; outline: none; background: transparent; padding: 8px 12px; font-size: 14px; color: hsl(0, 0%, 20%);"
                                 placeholder="Karşındakine mesaj yaz..."
                                 class="message-input"
                             />
