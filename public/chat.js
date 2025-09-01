@@ -144,9 +144,17 @@
             }
             
             const script = document.createElement('script');
-            script.src = SOCKET_URL + '/socket.io/socket.io.js';
+            // Try CDN first, fallback to local
+            script.src = 'https://cdn.socket.io/4.7.2/socket.io.min.js';
             script.onload = resolve;
-            script.onerror = reject;
+            script.onerror = () => {
+                // Fallback to local socket.io
+                const fallbackScript = document.createElement('script');
+                fallbackScript.src = SOCKET_URL + '/socket.io/socket.io.js';
+                fallbackScript.onload = resolve;
+                fallbackScript.onerror = reject;
+                document.head.appendChild(fallbackScript);
+            };
             document.head.appendChild(script);
         });
     }
