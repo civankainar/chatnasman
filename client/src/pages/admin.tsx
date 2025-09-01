@@ -211,7 +211,7 @@ export default function AdminPanel() {
         ...prev,
         [data.userId]: {
           ...data,
-          username: onlineUsers.find((u: User) => u.id === data.userId)?.username || 'Unknown'
+          username: connectedUsers.find((u: User) => u.id === data.userId)?.username || 'Unknown'
         }
       }));
       toast({
@@ -711,20 +711,6 @@ export default function AdminPanel() {
             <LayersIcon className="w-4 h-4 mr-2" />
             Gruplar
           </Button>
-          <Button
-            variant={activeTab === "screenshots" ? "default" : "ghost"}
-            size="sm"
-            className="flex-1 rounded-none"
-            onClick={() => setActiveTab("screenshots")}
-            data-testid="tab-screenshots"
-          >
-            <Camera className="w-4 h-4 mr-2" />
-            Screenshots {Object.keys(screenshots).length > 0 && (
-              <Badge variant="secondary" className="ml-2">
-                {Object.keys(screenshots).length}
-              </Badge>
-            )}
-          </Button>
         </div>
         
         {/* Users List */}
@@ -885,61 +871,6 @@ export default function AdminPanel() {
           </ScrollArea>
         )}
 
-        {/* Screenshots List */}
-        {activeTab === "screenshots" && (
-          <ScrollArea className="flex-1">
-            <div className="p-4">
-              {Object.keys(screenshots).length === 0 ? (
-                <div className="text-center py-8 text-muted-foreground">
-                  <Camera className="w-12 h-12 mx-auto mb-4 opacity-50" />
-                  <p>Henüz screenshot alınmamış</p>
-                  <p className="text-sm mt-1">Kullanıcılardan screenshot almak için kamera butonunu kullanın</p>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  {Object.entries(screenshots).map(([userId, screenshot]) => (
-                    <Card key={userId} className="border">
-                      <CardContent className="p-4">
-                        <div className="flex items-center justify-between mb-3">
-                          <div className="flex items-center space-x-3">
-                            <Avatar className="w-8 h-8">
-                              <AvatarFallback>
-                                {(screenshot.username || 'U').slice(0, 2).toUpperCase()}
-                              </AvatarFallback>
-                            </Avatar>
-                            <div>
-                              <p className="font-medium text-sm">{screenshot.username}</p>
-                              <p className="text-xs text-muted-foreground">ID: {userId.slice(0, 8)}...</p>
-                            </div>
-                          </div>
-                          <div className="flex items-center space-x-2">
-                            <Badge variant="secondary" className="text-xs">
-                              {new Date(screenshot.timestamp).toLocaleTimeString('tr-TR')}
-                            </Badge>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => setSelectedScreenshot(screenshot)}
-                              data-testid={`button-view-screenshot-${userId}`}
-                            >
-                              <Camera className="w-4 h-4 mr-1" />
-                              Görüntüle
-                            </Button>
-                          </div>
-                        </div>
-                        <div className="bg-muted rounded-lg p-2 text-center">
-                          <p className="text-sm text-muted-foreground">
-                            Screenshot mevcut - görüntülemek için "Görüntüle" butonuna tıklayın
-                          </p>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  ))}
-                </div>
-              )}
-            </div>
-          </ScrollArea>
-        )}
         
         {/* Action Buttons */}
         <div className="p-4 border-t border-border space-y-2">
@@ -1107,26 +1038,26 @@ export default function AdminPanel() {
                   <Play className="w-4 h-4" />
                 </Button>
                 
-                <div className="relative">
-                  <Button variant="ghost" size="sm" onClick={handleRequestScreenshot} title="Ekran Görüntüsü Al" data-testid="button-screenshot">
-                    <Camera className="w-4 h-4" />
-                  </Button>
-                  {screenshots[selectedUser.id] && (
-                    <Button 
-                      variant="ghost" 
-                      size="sm" 
-                      onClick={() => {
-                        setSelectedScreenshot(screenshots[selectedUser.id]);
-                        setShowScreenshotModal(true);
-                      }}
-                      title="Ekran Görüntüsünü Göster"
-                      className="ml-1"
-                      data-testid="button-view-screenshot"
-                    >
-                      <Image className="w-4 h-4 text-green-500" />
-                    </Button>
-                  )}
-                </div>
+                <Button 
+                  variant="ghost" 
+                  size="sm" 
+                  onClick={() => {
+                    if (screenshots[selectedUser.id]) {
+                      setSelectedScreenshot(screenshots[selectedUser.id]);
+                      setShowScreenshotModal(true);
+                    } else {
+                      toast({
+                        title: "Ekran Görüntüsü Yok",
+                        description: "Bu kullanıcıdan henüz ekran görüntüsü alınmamış.",
+                        variant: "destructive"
+                      });
+                    }
+                  }}
+                  title="Son Ekran Görüntüsünü Görüntüle"
+                  data-testid="button-view-last-screenshot"
+                >
+                  <Image className="w-4 h-4" />
+                </Button>
               </div>
             </div>
             
