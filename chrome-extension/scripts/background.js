@@ -53,17 +53,12 @@ function connectToServer() {
     if (msg === '3probe') {
       // Server acknowledged probe
       console.log('Probe acknowledged, upgrading connection...');
-      socket.send('5'); // Upgrade
+      socket.send('5'); // Upgrade to WebSocket
       
-      // Wait for connection confirmation
-      return;
-    }
-    
-    if (msg === '40') {
-      // Connection confirmed
-      console.log('Connection confirmed, registering extension...');
+      // Connection is established
+      console.log('Connection established, registering extension...');
       
-      // Now send our registration
+      // Send registration
       const registerMsg = JSON.stringify(['extension_register', {
         extensionId,
         systemInfo: {
@@ -76,7 +71,7 @@ function connectToServer() {
       socket.send('42' + registerMsg);
       console.log('Extension registered:', extensionId);
       
-      // Start ping interval
+      // Start ping interval to keep connection alive
       if (pingInterval) clearInterval(pingInterval);
       pingInterval = setInterval(() => {
         if (socket.readyState === WebSocket.OPEN) {
@@ -112,10 +107,6 @@ function connectToServer() {
         console.error('Error parsing message:', e);
       }
     }
-    
-    if (msg === '40') {
-      console.log('Socket.IO connected');
-    }
   };
   
   socket.onerror = (error) => {
@@ -149,6 +140,7 @@ function sendData(type, data) {
       data
     }]);
     socket.send('42' + msg);
+    console.log('Data sent:', type);
   } else {
     console.log('Socket not connected, cannot send data');
   }

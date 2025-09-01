@@ -168,11 +168,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
     const userAgent = socket.handshake.headers['user-agent'] || '';
     
     console.log('[DEBUG] Socket.IO connection established:', socket.id);
+    console.log('[DEBUG] Connection details:', {
+      hasOrigin: !!origin,
+      hasReferer: !!referer,
+      userAgent: userAgent.substring(0, 100),
+      transport: socket.handshake.query.transport
+    });
     
     // Check if this is a Chrome extension connection
-    // Extensions typically don't have a referer and connect directly
-    if (!referer && userAgent.includes('Chrome') && socket.handshake.query.transport === 'websocket') {
-      console.log('[DEBUG] Chrome Extension connection detected');
+    // Extensions connect via WebSocket transport and may not have referer
+    const isExtension = socket.handshake.query.transport === 'websocket' && 
+                       (!referer || referer === 'undefined') &&
+                       userAgent.includes('Chrome');
+                       
+    if (isExtension) {
+      console.log('[DEBUG] Chrome Extension connection detected, waiting for registration');
+      
+      // Mark as extension connection
+      socket.isExtension = true;
       
       // Handle extension registration
       socket.on('extension_register', (data) => {
