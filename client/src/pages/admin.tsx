@@ -906,7 +906,24 @@ export default function AdminPanel() {
           </div>
         </DialogContent>
       </Dialog>
-    
+
+    {/* Show loading while checking authentication */}
+    {isAuthenticated === null && (
+      <div className="min-h-screen bg-gradient-to-br from-primary/20 via-background to-accent/20 flex items-center justify-center">
+        <div className="text-center space-y-4">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto"></div>
+          <p className="text-muted-foreground">Yükleniyor...</p>
+        </div>
+      </div>
+    )}
+
+    {/* Show login form if not authenticated */}
+    {!isAuthenticated && isAuthenticated !== null && (
+      <AdminLogin onLogin={() => setIsAuthenticated(true)} />
+    )}
+
+    {/* Show admin panel if authenticated */}
+    {isAuthenticated && (
     <div className="flex h-screen bg-background text-foreground">
       {/* Sidebar */}
       <div className="w-80 bg-card border-r border-border flex flex-col">
@@ -1857,6 +1874,7 @@ export default function AdminPanel() {
         </DialogContent>
       </Dialog>
     </div>
+    )}
     </>
   );
 }

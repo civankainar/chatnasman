@@ -113,10 +113,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Protect admin route
-  app.get('/admin', requireAdminAuth, (req: any, res: any) => {
-    res.sendFile(path.join(process.cwd(), 'dist', 'index.html'));
-  });
+  // Admin route - no protection, handled by frontend
+  // app.get('/admin', requireAdminAuth, (req: any, res: any) => {
+  //   res.sendFile(path.join(process.cwd(), 'dist', 'index.html'));
+  // });
   
   // Socket.IO server setup with increased buffer size for screenshots
   const io = new SocketIOServer(httpServer, {
