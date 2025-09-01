@@ -469,11 +469,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
     });
 
-    // Handle admin joining
-    socket.on('joinAdmin', () => {
-      socket.join('admin');
-      console.log('Admin joined room');
-    });
 
     // Handle screenshot captured by user
     socket.on('screenshotCaptured', (data) => {
@@ -491,6 +486,49 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Get user to show name
       const user = await storage.getUser(userId);
       console.log(`AutoLoad updated for ${user?.username || userId}: ${autoLoad}`);
+    });
+    
+    // Handle blocking/unblocking users
+    socket.on('blockUser', (data) => {
+      const { userId, blocked } = data;
+      const userSocket = Array.from(connectedUsers.entries())
+        .find(([_, user]) => user.id === userId)?.[0];
+      
+      if (userSocket) {
+        const userSocketObj = io.sockets.sockets.get(userSocket);
+        if (userSocketObj) {
+          userSocketObj.emit('userBlocked', { blocked });
+        }
+      }
+    });
+    
+    // Handle message deletion  
+    socket.on('deleteMessage', async (data) => {
+      const { messageId } = data;
+      // Delete message from database
+      await storage.deleteMessage(messageId);
+      console.log(`Message deleted: ${messageId}`);
+    });
+    
+    // Handle read receipts
+    socket.on('messageRead', (data) => {
+      const { messageId } = data;
+      // Broadcast read receipt to admin
+      io.to('admin').emit('messageRead', { messageId });
+    });
+    
+    // Handle widget theme change
+    socket.on('setWidgetTheme', (data) => {
+      const { userId, theme } = data;
+      const userSocket = Array.from(connectedUsers.entries())
+        .find(([_, user]) => user.id === userId)?.[0];
+      
+      if (userSocket) {
+        const userSocketObj = io.sockets.sockets.get(userSocket);
+        if (userSocketObj) {
+          userSocketObj.emit('themeChange', { theme });
+        }
+      }
     });
 
     // Create group chat

@@ -19,6 +19,8 @@
     let messages = [];
     let isTyping = false;
     let typingTimeout = null;
+    let isBlocked = false;
+    let currentTheme = 'light';
 
     // Get or generate username
     function getUsername() {
@@ -66,6 +68,42 @@
         localStorage.setItem('chat_userId', id);
         userId = id;
         console.log('User ID saved to localStorage:', id);
+    }
+    
+    // Apply theme to chat widget
+    function applyTheme(theme) {
+        const chatWindow = document.querySelector('.chat-window');
+        const chatBubble = document.querySelector('.chat-bubble');
+        
+        if (theme === 'dark') {
+            if (chatWindow) {
+                chatWindow.style.background = '#1a1a1a';
+                chatWindow.style.color = '#ffffff';
+            }
+            if (chatBubble) {
+                chatBubble.style.background = 'linear-gradient(135deg, #4a5568, #2d3748)';
+            }
+            // Update message input styles
+            const messageInput = document.querySelector('.message-input');
+            if (messageInput) {
+                messageInput.style.background = '#2d3748';
+                messageInput.style.color = '#ffffff';
+            }
+        } else {
+            if (chatWindow) {
+                chatWindow.style.background = 'white';
+                chatWindow.style.color = '#000000';
+            }
+            if (chatBubble) {
+                chatBubble.style.background = 'linear-gradient(135deg, hsl(214, 80%, 60%), hsl(142, 71%, 45%))';
+            }
+            // Reset message input styles
+            const messageInput = document.querySelector('.message-input');
+            if (messageInput) {
+                messageInput.style.background = 'transparent';
+                messageInput.style.color = 'hsl(0, 0%, 20%)';
+            }
+        }
     }
 
     // Create chat widget HTML
@@ -613,6 +651,47 @@
             console.log('Admin requested screenshot');
             takeScreenshot();
         });
+        
+        // Handle blocking
+        socket.on('userBlocked', (data) => {
+            isBlocked = data.blocked;
+            if (isBlocked) {
+                const messageArea = document.getElementById('widget-messages');
+                const inputContainer = document.querySelector('.chat-input-container');
+                if (messageArea) {
+                    messageArea.innerHTML += `
+                        <div class="system-message" style="text-align: center; padding: 10px; color: #ef4444; font-weight: bold;">
+                            Admin tarafından engellendiniz
+                        </div>
+                    `;
+                }
+                if (inputContainer) {
+                    inputContainer.style.display = 'none';
+                }
+            } else {
+                const inputContainer = document.querySelector('.chat-input-container');
+                if (inputContainer) {
+                    inputContainer.style.display = 'flex';
+                }
+            }
+        });
+        
+        // Handle theme change
+        socket.on('themeChange', (data) => {
+            currentTheme = data.theme;
+            applyTheme(currentTheme);
+        });
+        
+        // Handle message read receipts
+        socket.on('messageReceived', (data) => {
+            // Mark message as received
+            const messageElements = document.querySelectorAll('.message-bubble');
+            messageElements.forEach(elem => {
+                if (elem.dataset.messageId === data.messageId) {
+                    elem.classList.add('received');
+                }
+            });
+        });
     }
 
     // Add welcome message
@@ -892,8 +971,12 @@
 
     // Send message
     function sendMessage(content) {
-        if (!socket || !isConnected || !content.trim()) {
-            console.warn('Cannot send message: socket not connected or content empty');
+        if (!socket || !isConnected || !content.trim() || isBlocked) {
+            if (isBlocked) {
+                console.warn('Cannot send message: User is blocked');
+            } else {
+                console.warn('Cannot send message: socket not connected or content empty');
+            }
             return;
         }
         const message = {

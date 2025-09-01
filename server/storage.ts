@@ -13,6 +13,7 @@ export interface IStorage {
   createMessage(message: InsertMessage): Promise<Message>;
   getMessagesByUsers(userId1: string, userId2?: string): Promise<Message[]>;
   getGroupMessages(groupId: string): Promise<Message[]>;
+  deleteMessage(messageId: string): Promise<boolean>;
   
   // Groups
   createGroup(group: InsertGroup): Promise<Group>;
@@ -56,7 +57,8 @@ export class MemStorage implements IStorage {
       id, 
       createdAt: new Date(),
       isOnline: true,
-      socketId: insertUser.socketId || null
+      socketId: insertUser.socketId || null,
+      url: insertUser.url || null
     };
     this.users.set(id, user);
     return user;
@@ -107,6 +109,10 @@ export class MemStorage implements IStorage {
     return Array.from(this.messages.values()).filter(msg => msg.groupId === groupId)
       .sort((a, b) => a.timestamp!.getTime() - b.timestamp!.getTime());
   }
+  
+  async deleteMessage(messageId: string): Promise<boolean> {
+    return this.messages.delete(messageId);
+  }
 
   // Groups
   async createGroup(insertGroup: InsertGroup): Promise<Group> {
@@ -155,6 +161,11 @@ export class MemStorage implements IStorage {
       ...existing,
       ...settings,
     };
+    
+    // Ensure autoLoad is not undefined
+    if (updated.autoLoad === undefined) {
+      updated.autoLoad = false;
+    }
     
     // Sync autoLoad with chatEnabled for backward compatibility
     if ('autoLoad' in settings) {

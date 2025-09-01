@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Card, CardContent } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
@@ -27,7 +28,17 @@ import {
   X,
   Square,
   MicIcon,
-  Camera
+  Camera,
+  Search,
+  Ban,
+  Trash2,
+  Check,
+  CheckCheck,
+  Volume2,
+  FileDown,
+  StickyNote,
+  MessageSquare,
+  Palette
 } from "lucide-react";
 
 interface User {
@@ -36,6 +47,8 @@ interface User {
   socketId?: string;
   isOnline: boolean;
   url?: string;
+  lastSeen?: Date;
+  status?: 'online' | 'offline' | 'away';
 }
 
 interface Message {
@@ -82,10 +95,38 @@ export default function AdminPanel() {
   const [screenshots, setScreenshots] = useState<Record<string, any>>({});
   const [showScreenshotModal, setShowScreenshotModal] = useState(false);
   const [selectedScreenshot, setSelectedScreenshot] = useState<any>(null);
+  const [messageSearch, setMessageSearch] = useState("");
+  const [blockedUsers, setBlockedUsers] = useState<Set<string>>(new Set());
+  const [readReceipts, setReadReceipts] = useState<Record<string, boolean>>({});
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [soundVolume, setSoundVolume] = useState(0.5);
+  const [quickReplies, setQuickReplies] = useState<string[]>([
+    "Merhaba, nasıl yardımcı olabilirim?",
+    "Lütfen bekleyin, kontrol ediyorum.",
+    "Sorunuz için teşekkürler, hemen yanıtlıyorum.",
+    "Başka bir sorunuz var mı?"
+  ]);
+  const [userNotes, setUserNotes] = useState<Record<string, string>>({});
+  const [currentUserNote, setCurrentUserNote] = useState("");
+  const [widgetTheme, setWidgetTheme] = useState<"light" | "dark">("light");
+  const [showQuickRepliesModal, setShowQuickRepliesModal] = useState(false);
+  const [showUserNotesModal, setShowUserNotesModal] = useState(false);
+  const [showDashboard, setShowDashboard] = useState(false);
+  const [messageSearchQuery, setMessageSearchQuery] = useState("");
+  const [showSearchModal, setShowSearchModal] = useState(false);
   
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const selectedUserRef = useRef<User | null>(null);
   const { toast } = useToast();
+  
+  // Play notification sound
+  const playNotificationSound = () => {
+    if (soundEnabled) {
+      const audio = new Audio('/notification.mp3');
+      audio.volume = soundVolume;
+      audio.play().catch(err => console.error('Failed to play notification sound:', err));
+    }
+  };
 
   // Fetch user settings when user is selected
   const { data: userSettings, isLoading: userSettingsLoading } = useQuery({
@@ -168,6 +209,21 @@ export default function AdminPanel() {
       const currentSelectedUser = selectedUserRef.current;
       if (currentSelectedUser && (message.senderId === currentSelectedUser.id || message.receiverId === currentSelectedUser.id)) {
         setMessages(prev => [...prev, message]);
+        
+        // Play notification sound for incoming messages
+        if (!message.isFromAdmin && soundEnabled) {
+          const audio = new Audio('data:audio/wav;base64,UklGRo4HAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YWoHAAD/////AQD//wIA//8BAAEA//8AAP//AQD//wEA//8AAAEA//8BAP7/AQD//wEA//8AAAEA//8BAP//AAABAP//AQD+/wIA/v8CAP7/AgD+/wIA/v8CAP7/AQD//wEA//8BAP//AQD//wEA//8BAP//AAD//wEA');
+          audio.volume = 0.3;
+          audio.play().catch(() => {});
+        }
+        
+        // Mark message as read if it's from user
+        if (!message.isFromAdmin && socketConnection) {
+          setTimeout(() => {
+            setReadReceipts(prev => ({ ...prev, [message.id]: true }));
+            socketConnection.emit('messageRead', { messageId: message.id });
+          }, 1000);
+        }
       } else {
         // Update unread count only if not from currently selected user
         if (message.senderId) {
@@ -175,6 +231,13 @@ export default function AdminPanel() {
             ...prev,
             [message.senderId!]: (prev[message.senderId!] || 0) + 1
           }));
+        }
+        
+        // Play notification sound for new messages from other users
+        if (soundEnabled) {
+          const audio = new Audio('data:audio/wav;base64,UklGRo4HAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YWoHAAD/////AQD//wIA//8BAAEA//8AAP//AQD//wEA//8AAAEA//8BAP7/AQD//wEA//8AAAEA//8BAP//AAABAP//AQD+/wIA/v8CAP7/AgD+/wIA/v8CAP7/AQD//wEA//8BAP//AQD//wEA//8BAP//AAD//wEA');
+          audio.volume = 0.3;
+          audio.play().catch(() => {});
         }
         
         // Show toast notification only if not from currently selected user
@@ -320,6 +383,72 @@ export default function AdminPanel() {
     if (socket) {
       socket.emit('getChatHistory', { userId: user.id });
     }
+  };
+
+  // Export chat transcript
+  const exportChatTranscript = (format: 'txt' | 'json' | 'csv') => {
+    if (!selectedUser || messages.length === 0) {
+      toast({
+        title: "Hata",
+        description: "Dışa aktarılacak mesaj bulunamadı",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    const userMessages = messages.filter(m => 
+      m.senderId === selectedUser.id || m.receiverId === selectedUser.id
+    );
+
+    let content = '';
+    let filename = '';
+    let mimeType = '';
+
+    const timestamp = new Date().toISOString().replace(/[:]/g, '-').split('.')[0];
+
+    switch(format) {
+      case 'txt':
+        filename = `chat_${selectedUser.username}_${timestamp}.txt`;
+        mimeType = 'text/plain';
+        content = userMessages.map(m => {
+          const sender = m.isFromAdmin ? 'Admin' : selectedUser.username;
+          const time = new Date(m.timestamp).toLocaleString('tr-TR');
+          return `[${time}] ${sender}: ${m.content}`;
+        }).join('\n');
+        break;
+      
+      case 'json':
+        filename = `chat_${selectedUser.username}_${timestamp}.json`;
+        mimeType = 'application/json';
+        content = JSON.stringify(userMessages, null, 2);
+        break;
+      
+      case 'csv':
+        filename = `chat_${selectedUser.username}_${timestamp}.csv`;
+        mimeType = 'text/csv';
+        content = 'Tarih,Gönderen,Mesaj,Tür\n';
+        content += userMessages.map(m => {
+          const sender = m.isFromAdmin ? 'Admin' : selectedUser.username;
+          const time = new Date(m.timestamp).toLocaleString('tr-TR');
+          return `"${time}","${sender}","${m.content.replace(/"/g, '""')}","${m.messageType}"`;
+        }).join('\n');
+        break;
+    }
+
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+
+    toast({
+      title: "Başarılı",
+      description: `Sohbet kaydı ${format.toUpperCase()} formatında dışa aktarıldı`
+    });
   };
 
   const handleSendMessage = () => {
@@ -576,15 +705,6 @@ export default function AdminPanel() {
     });
   };
 
-  const handleLockUser = () => {
-    if (!socket || !selectedUser) return;
-    
-    socket.emit('lockClient', { userId: selectedUser.id });
-    toast({
-      title: "Kullanıcı Kilitlendi",
-      description: `${selectedUser.username} kullanıcısının sohbeti kilitlendi.`,
-    });
-  };
 
   const handleVibrateUser = () => {
     if (!socket || !selectedUser) return;
@@ -668,6 +788,63 @@ export default function AdminPanel() {
   ];
 
   return (
+    <>
+      {/* Analytics Dashboard Modal */}
+      <Dialog open={showDashboard} onOpenChange={setShowDashboard}>
+        <DialogContent className="max-w-4xl bg-gray-800 text-white">
+          <DialogHeader>
+            <DialogTitle>Chat Analytics Dashboard</DialogTitle>
+          </DialogHeader>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-4">
+            <Card className="bg-gray-700 border-gray-600">
+              <CardContent className="p-4">
+                <div className="text-2xl font-bold">{users.length}</div>
+                <div className="text-sm text-gray-400">Toplam Kullanıcı</div>
+              </CardContent>
+            </Card>
+            <Card className="bg-gray-700 border-gray-600">
+              <CardContent className="p-4">
+                <div className="text-2xl font-bold">{onlineUsers.length}</div>
+                <div className="text-sm text-gray-400">Çevrimiçi</div>
+              </CardContent>
+            </Card>
+            <Card className="bg-gray-700 border-gray-600">
+              <CardContent className="p-4">
+                <div className="text-2xl font-bold">{messages.length}</div>
+                <div className="text-sm text-gray-400">Toplam Mesaj</div>
+              </CardContent>
+            </Card>
+            <Card className="bg-gray-700 border-gray-600">
+              <CardContent className="p-4">
+                <div className="text-2xl font-bold">
+                  {Object.values(unreadMessages).reduce((a, b) => a + b, 0)}
+                </div>
+                <div className="text-sm text-gray-400">Okunmamış</div>
+              </CardContent>
+            </Card>
+          </div>
+          
+          <div className="mt-6">
+            <h3 className="text-lg font-semibold mb-4">Son 24 Saat Aktivite</h3>
+            <div className="bg-gray-700 rounded-lg p-4">
+              <div className="space-y-2">
+                {messages.slice(-10).map((msg, idx) => (
+                  <div key={idx} className="flex justify-between text-sm">
+                    <span className="text-gray-400">
+                      {msg.isFromAdmin ? 'Admin' : 
+                        users.find(u => u.id === msg.senderId)?.username || 'Bilinmeyen'}
+                    </span>
+                    <span className="text-gray-500">
+                      {new Date(msg.timestamp).toLocaleTimeString('tr-TR')}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    
     <div className="flex h-screen bg-background text-foreground">
       {/* Sidebar */}
       <div className="w-80 bg-card border-r border-border flex flex-col">
@@ -686,6 +863,27 @@ export default function AdminPanel() {
           >
             <X className="w-4 h-4" />
             <span>Çıkış</span>
+          </Button>
+        </div>
+        
+        <div className="px-6 py-2 space-y-2">
+          <Button 
+            variant="outline" 
+            size="sm" 
+            className="w-full"
+            onClick={() => setShowDashboard(true)}
+            data-testid="button-dashboard"
+          >
+            Analytics Dashboard
+          </Button>
+          <Button 
+            variant="outline" 
+            size="sm" 
+            className="w-full"
+            onClick={() => setShowSearchModal(true)}
+            data-testid="button-search-messages"
+          >
+            Mesaj Ara
           </Button>
         </div>
         
@@ -764,11 +962,16 @@ export default function AdminPanel() {
                   data-testid={`user-item-${user.id}`}
                 >
                   <div className="flex items-center space-x-3">
-                    <Avatar className="w-10 h-10">
-                      <AvatarFallback className="bg-gradient-to-br from-primary to-accent text-white">
-                        {user.username.slice(0, 2).toUpperCase()}
-                      </AvatarFallback>
-                    </Avatar>
+                    <div className="relative">
+                      <Avatar className="w-10 h-10">
+                        <AvatarFallback className="bg-gradient-to-br from-primary to-accent text-white">
+                          {user.username.slice(0, 2).toUpperCase()}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className={`absolute bottom-0 right-0 w-3 h-3 rounded-full border-2 border-card ${
+                        user.isOnline ? 'bg-green-500' : 'bg-gray-500'
+                      }`} />
+                    </div>
                     <div>
                       <div className="font-medium text-sm">{user.username}</div>
                       <div className="text-xs text-muted-foreground">ID: {user.id.slice(0, 8)}...</div>
@@ -1026,9 +1229,159 @@ export default function AdminPanel() {
                   <span className="text-sm text-muted-foreground">AutoLoad</span>
                 </label>
                 
-                <Button variant="ghost" size="sm" onClick={handleLockUser} title="Kullanıcıyı Kilitle" data-testid="button-lock-user">
-                  <Lock className="w-4 h-4" />
+                <Button 
+                  variant={blockedUsers.has(selectedUser.id) ? "destructive" : "ghost"} 
+                  size="sm" 
+                  onClick={() => {
+                    const newBlockedUsers = new Set(blockedUsers);
+                    if (blockedUsers.has(selectedUser.id)) {
+                      newBlockedUsers.delete(selectedUser.id);
+                      toast({
+                        title: "Kullanıcı Engeli Kaldırıldı",
+                        description: `${selectedUser.username} artık mesaj gönderebilir.`
+                      });
+                    } else {
+                      newBlockedUsers.add(selectedUser.id);
+                      toast({
+                        title: "Kullanıcı Engellendi",
+                        description: `${selectedUser.username} artık mesaj gönderemez.`,
+                        variant: "destructive"
+                      });
+                    }
+                    setBlockedUsers(newBlockedUsers);
+                    if (socket) {
+                      socket.emit('blockUser', { 
+                        userId: selectedUser.id, 
+                        blocked: !blockedUsers.has(selectedUser.id) 
+                      });
+                    }
+                  }}
+                  title={blockedUsers.has(selectedUser.id) ? "Engeli Kaldır" : "Kullanıcıyı Engelle"} 
+                  data-testid="button-block-user"
+                >
+                  <Ban className="w-4 h-4" />
                 </Button>
+                
+                <Button 
+                  variant="ghost" 
+                  size="sm" 
+                  onClick={() => {
+                    if (selectedUser) {
+                      setCurrentUserNote(userNotes[selectedUser.id] || "");
+                      setShowUserNotesModal(true);
+                    }
+                  }}
+                  title="Not Ekle" 
+                  data-testid="button-add-note"
+                >
+                  <StickyNote className="w-4 h-4" />
+                </Button>
+                
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    if (messages.length === 0) {
+                      toast({
+                        title: "Mesaj Yok",
+                        description: "Dışa aktaracak mesaj bulunmuyor.",
+                        variant: "destructive"
+                      });
+                      return;
+                    }
+                    const chatHistory = messages.map(msg => ({
+                      sender: msg.isFromAdmin ? "Admin" : msg.senderUsername || "User",
+                      content: msg.content,
+                      type: msg.messageType,
+                      time: new Date(msg.timestamp).toLocaleString('tr-TR')
+                    }));
+                    const blob = new Blob([JSON.stringify(chatHistory, null, 2)], { type: 'application/json' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `chat-${selectedUser.username}-${Date.now()}.json`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                    toast({
+                      title: "Sohbet Dışa Aktarıldı",
+                      description: "Sohbet geçmişi başarıyla indirildi."
+                    });
+                  }}
+                  title="Sohbeti Dışa Aktar"
+                  data-testid="button-export-chat"
+                >
+                  <FileDown className="w-4 h-4" />
+                </Button>
+                
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    const newTheme = widgetTheme === "light" ? "dark" : "light";
+                    setWidgetTheme(newTheme);
+                    if (socket) {
+                      socket.emit('setWidgetTheme', { 
+                        userId: selectedUser.id, 
+                        theme: newTheme 
+                      });
+                    }
+                    toast({
+                      title: "Tema Değiştirildi",
+                      description: `Widget teması ${newTheme === "light" ? "açık" : "koyu"} olarak ayarlandı.`
+                    });
+                  }}
+                  title="Widget Temasını Değiştir"
+                  data-testid="button-toggle-theme"
+                >
+                  <Palette className="w-4 h-4" />
+                </Button>
+                
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="sm" title="Sohbeti Dışa Aktar" data-testid="button-export-chat">
+                      <FileDown className="w-4 h-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent>
+                    <DropdownMenuItem onClick={() => exportChatTranscript('txt')}>
+                      Metin Dosyası (.txt)
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => exportChatTranscript('json')}>
+                      JSON Dosyası (.json)
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => exportChatTranscript('csv')}>
+                      CSV Dosyası (.csv)
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                
+                <div className="flex items-center space-x-2">
+                  <label className="flex items-center space-x-2 cursor-pointer">
+                    <Switch
+                      checked={soundEnabled}
+                      onCheckedChange={setSoundEnabled}
+                      data-testid="switch-sound"
+                    />
+                    <Volume2 className="w-4 h-4" />
+                  </label>
+                  {soundEnabled && (
+                    <div className="flex items-center space-x-2">
+                      <input
+                        type="range"
+                        min="0"
+                        max="1"
+                        step="0.1"
+                        value={soundVolume}
+                        onChange={(e) => setSoundVolume(parseFloat(e.target.value))}
+                        className="w-20 h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer dark:bg-gray-700"
+                        title={`Ses Seviyesi: ${Math.round(soundVolume * 100)}%`}
+                      />
+                      <span className="text-xs text-muted-foreground">
+                        {Math.round(soundVolume * 100)}%
+                      </span>
+                    </div>
+                  )}
+                </div>
                 
                 <Button variant="ghost" size="sm" onClick={handleVibrateUser} title="Titreşim Gönder" data-testid="button-vibrate-user">
                   <Smartphone className="w-4 h-4" />
@@ -1061,10 +1414,29 @@ export default function AdminPanel() {
               </div>
             </div>
             
+            {/* Search Bar */}
+            <div className="p-3 border-b border-border">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
+                <Input
+                  placeholder="Mesajlarda ara..."
+                  value={messageSearch}
+                  onChange={(e) => setMessageSearch(e.target.value)}
+                  className="pl-10"
+                  data-testid="input-search-messages"
+                />
+              </div>
+            </div>
+            
             {/* Messages Area */}
             <ScrollArea className="flex-1 p-4">
               <div className="space-y-4">
-                {messages.map((message) => (
+                {messages
+                  .filter(msg => 
+                    messageSearch === "" || 
+                    msg.content.toLowerCase().includes(messageSearch.toLowerCase())
+                  )
+                  .map((message) => (
                   <div
                     key={message.id}
                     className={`flex ${message.isFromAdmin ? 'justify-end' : 'justify-start'}`}
@@ -1091,11 +1463,36 @@ export default function AdminPanel() {
                       ) : (
                         <p className="text-sm">{message.content}</p>
                       )}
-                      <div className={`text-xs mt-1 ${message.isFromAdmin ? 'text-primary-foreground/70' : 'text-muted-foreground'}`}>
-                        {new Date(message.timestamp).toLocaleTimeString('tr-TR', { 
-                          hour: '2-digit', 
-                          minute: '2-digit' 
-                        })}
+                      <div className="flex items-center justify-between mt-1">
+                        <div className={`text-xs ${message.isFromAdmin ? 'text-primary-foreground/70' : 'text-muted-foreground'}`}>
+                          {new Date(message.timestamp).toLocaleTimeString('tr-TR', { 
+                            hour: '2-digit', 
+                            minute: '2-digit' 
+                          })}
+                        </div>
+                        <div className="flex items-center gap-1">
+                          {message.isFromAdmin && readReceipts[message.id] && (
+                            <CheckCheck className="w-3 h-3 text-green-500" />
+                          )}
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-5 w-5 p-0"
+                            onClick={() => {
+                              if (socket) {
+                                socket.emit('deleteMessage', { messageId: message.id });
+                                setMessages(prev => prev.filter(m => m.id !== message.id));
+                                toast({
+                                  title: "Mesaj Silindi",
+                                  description: "Mesaj başarıyla silindi."
+                                });
+                              }
+                            }}
+                            data-testid={`button-delete-message-${message.id}`}
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </Button>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -1103,6 +1500,36 @@ export default function AdminPanel() {
                 <div ref={messagesEndRef} />
               </div>
             </ScrollArea>
+            
+            {/* Quick Replies */}
+            {quickReplies.length > 0 && (
+              <div className="px-4 py-2 border-t border-border bg-muted/30">
+                <div className="flex gap-2 overflow-x-auto">
+                  {quickReplies.map((reply, index) => (
+                    <Button
+                      key={index}
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setNewMessage(reply)}
+                      className="whitespace-nowrap text-xs"
+                      data-testid={`button-quick-reply-${index}`}
+                    >
+                      {reply}
+                    </Button>
+                  ))}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setShowQuickRepliesModal(true)}
+                    className="whitespace-nowrap text-xs"
+                    data-testid="button-edit-quick-replies"
+                  >
+                    <Plus className="w-3 h-3 mr-1" />
+                    Düzenle
+                  </Button>
+                </div>
+              </div>
+            )}
             
             {/* Message Input Area */}
             <div className="bg-card border-t border-border p-4">
@@ -1187,6 +1614,89 @@ export default function AdminPanel() {
         )}
       </div>
 
+      {/* Quick Replies Modal */}
+      <Dialog open={showQuickRepliesModal} onOpenChange={setShowQuickRepliesModal}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Hızlı Cevapları Düzenle</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            {quickReplies.map((reply, index) => (
+              <div key={index} className="flex gap-2">
+                <Input
+                  value={reply}
+                  onChange={(e) => {
+                    const newReplies = [...quickReplies];
+                    newReplies[index] = e.target.value;
+                    setQuickReplies(newReplies);
+                  }}
+                  data-testid={`input-quick-reply-${index}`}
+                />
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setQuickReplies(quickReplies.filter((_, i) => i !== index));
+                  }}
+                  data-testid={`button-remove-quick-reply-${index}`}
+                >
+                  <X className="w-4 h-4" />
+                </Button>
+              </div>
+            ))}
+            <Button
+              variant="outline"
+              onClick={() => setQuickReplies([...quickReplies, ""])}
+              className="w-full"
+              data-testid="button-add-quick-reply"
+            >
+              <Plus className="w-4 h-4 mr-2" />
+              Yeni Hızlı Cevap Ekle
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* User Notes Modal */}
+      <Dialog open={showUserNotesModal} onOpenChange={setShowUserNotesModal}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {selectedUser?.username} Hakkında Notlar
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <Textarea
+              placeholder="Bu kullanıcı hakkında notlarınızı yazın..."
+              value={userNotes[selectedUser?.id || ""] || ""}
+              onChange={(e) => {
+                if (selectedUser) {
+                  setUserNotes(prev => ({
+                    ...prev,
+                    [selectedUser.id]: e.target.value
+                  }));
+                }
+              }}
+              className="min-h-[150px]"
+              data-testid="textarea-user-notes"
+            />
+            <Button
+              onClick={() => {
+                toast({
+                  title: "Not Kaydedildi",
+                  description: "Kullanıcı notu başarıyla kaydedildi."
+                });
+                setShowUserNotesModal(false);
+              }}
+              className="w-full"
+              data-testid="button-save-notes"
+            >
+              Kaydet
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       {/* Screenshot Modal */}
       <Dialog open={showScreenshotModal} onOpenChange={setShowScreenshotModal}>
         <DialogContent className="max-w-4xl max-h-[90vh] overflow-auto">
@@ -1212,6 +1722,63 @@ export default function AdminPanel() {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Message Search Modal */}
+      <Dialog open={showSearchModal} onOpenChange={setShowSearchModal}>
+        <DialogContent className="bg-card text-card-foreground border-border max-w-2xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-xl font-bold">
+              Mesaj Ara
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="relative">
+              <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Mesajlarda ara..."
+                value={messageSearchQuery}
+                onChange={(e) => setMessageSearchQuery(e.target.value)}
+                className="pl-10"
+                data-testid="input-search-messages"
+              />
+            </div>
+            
+            <ScrollArea className="h-96 border border-border rounded-lg p-4">
+              {messages
+                .filter(msg => {
+                  if (!messageSearchQuery) return false;
+                  const query = messageSearchQuery.toLowerCase();
+                  return msg.text?.toLowerCase().includes(query);
+                })
+                .map((msg) => {
+                  const sender = msg.senderUsername || (msg.isAdmin ? 'Admin' : 'Unknown');
+                  return (
+                    <div key={msg.id} className="mb-4 p-3 bg-muted/50 rounded-lg hover:bg-muted transition-colors">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="font-semibold text-sm">{sender}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {new Date(msg.timestamp).toLocaleString('tr-TR')}
+                        </span>
+                      </div>
+                      <div className="text-sm">{msg.text}</div>
+                    </div>
+                  );
+                })}
+              {messageSearchQuery && messages.filter(msg => msg.text?.toLowerCase().includes(messageSearchQuery.toLowerCase())).length === 0 && (
+                <div className="text-center text-muted-foreground py-8">
+                  Aramanızla eşleşen mesaj bulunamadı
+                </div>
+              )}
+              {!messageSearchQuery && (
+                <div className="text-center text-muted-foreground py-8">
+                  Arama yapmak için bir kelime girin
+                </div>
+              )}
+            </ScrollArea>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
+    </>
   );
 }
