@@ -1,0 +1,605 @@
+import { useState, useEffect, useRef } from "react";
+import { io, Socket } from "socket.io-client";
+import { useToast } from "@/hooks/use-toast";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Card, CardContent } from "@/components/ui/card";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { 
+  Users, 
+  LayersIcon, 
+  Send, 
+  Image, 
+  Mic, 
+  Smile, 
+  Lock, 
+  Smartphone, 
+  Play, 
+  Plus, 
+  Code,
+  X
+} from "lucide-react";
+
+interface User {
+  id: string;
+  username: string;
+  socketId?: string;
+  isOnline: boolean;
+}
+
+interface Message {
+  id: string;
+  senderId?: string;
+  receiverId?: string;
+  content: string;
+  messageType: string;
+  timestamp: Date;
+  isFromAdmin: boolean;
+  senderUsername?: string;
+}
+
+interface Group {
+  id: string;
+  name: string;
+  members: string[];
+}
+
+export default function AdminPanel() {
+  const [socket, setSocket] = useState<Socket | null>(null);
+  const [connectedUsers, setConnectedUsers] = useState<User[]>([]);
+  const [groups, setGroups] = useState<Group[]>([]);
+  const [selectedUser, setSelectedUser] = useState<User | null>(null);
+  const [selectedGroup, setSelectedGroup] = useState<Group | null>(null);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [newMessage, setNewMessage] = useState("");
+  const [activeTab, setActiveTab] = useState<"users" | "groups">("users");
+  const [typingUsers, setTypingUsers] = useState<Set<string>>(new Set());
+  const [autoLoad, setAutoLoad] = useState<Record<string, boolean>>({});
+  const [showPayloadModal, setShowPayloadModal] = useState(false);
+  const [showGroupModal, setShowGroupModal] = useState(false);
+  const [payloadCode, setPayloadCode] = useState("");
+  const [groupName, setGroupName] = useState("");
+  const [selectedMembers, setSelectedMembers] = useState<string[]>([]);
+  const [unreadMessages, setUnreadMessages] = useState<Record<string, number>>({});
+  
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const { toast } = useToast();
+
+  useEffect(() => {
+    const socketConnection = io({
+      path: "/socket.io"
+    });
+
+    socketConnection.emit('joinAdmin');
+
+    socketConnection.on('connectedUsers', (users: User[]) => {
+      setConnectedUsers(users);
+    });
+
+    socketConnection.on('groupChats', (groupChats: Group[]) => {
+      setGroups(groupChats);
+    });
+
+    socketConnection.on('newMessage', (message: Message) => {
+      setMessages(prev => [...prev, message]);
+      
+      // Show toast notification
+      if (!selectedUser || message.senderId !== selectedUser.id) {
+        toast({
+          title: "Yeni Mesaj",
+          description: `${message.senderUsername}: ${message.content}`,
+        });
+        
+        // Update unread count
+        if (message.senderId) {
+          setUnreadMessages(prev => ({
+            ...prev,
+            [message.senderId!]: (prev[message.senderId!] || 0) + 1
+          }));
+        }
+      }
+    });
+
+    socketConnection.on('userTyping', ({ userId, username }: { userId: string; username: string }) => {
+      setTypingUsers(prev => new Set(Array.from(prev).concat(userId)));
+    });
+
+    socketConnection.on('userStoppedTyping', ({ userId }: { userId: string }) => {
+      setTypingUsers(prev => {
+        const newSet = new Set(Array.from(prev));
+        newSet.delete(userId);
+        return newSet;
+      });
+    });
+
+    setSocket(socketConnection);
+
+    return () => {
+      socketConnection.disconnect();
+    };
+  }, [toast]);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
+
+  const handleUserSelect = async (user: User) => {
+    setSelectedUser(user);
+    setSelectedGroup(null);
+    
+    // Clear unread messages for this user
+    setUnreadMessages(prev => ({
+      ...prev,
+      [user.id]: 0
+    }));
+    
+    // Load chat history (implement this endpoint if needed)
+    setMessages([]); // For now, start fresh
+  };
+
+  const handleSendMessage = () => {
+    if (!newMessage.trim() || !socket || !selectedUser) return;
+    
+    socket.emit('adminMessage', {
+      receiverId: selectedUser.id,
+      content: newMessage,
+      type: 'text'
+    });
+    
+    // Add message to local state
+    const message: Message = {
+      id: Date.now().toString(),
+      receiverId: selectedUser.id,
+      content: newMessage,
+      messageType: 'text',
+      timestamp: new Date(),
+      isFromAdmin: true
+    };
+    
+    setMessages(prev => [...prev, message]);
+    setNewMessage("");
+  };
+
+  const handleStartChat = () => {
+    if (!socket || !selectedUser) return;
+    
+    socket.emit('startChatForUser', { userId: selectedUser.id });
+    toast({
+      title: "Sohbet Başlatıldı",
+      description: `${selectedUser.username} ile sohbet başlatıldı.`,
+    });
+  };
+
+  const handleLockUser = () => {
+    if (!socket || !selectedUser) return;
+    
+    socket.emit('lockClient', { userId: selectedUser.id });
+    toast({
+      title: "Kullanıcı Kilitlendi",
+      description: `${selectedUser.username} kullanıcısının sohbeti kilitlendi.`,
+    });
+  };
+
+  const handleVibrateUser = () => {
+    if (!socket || !selectedUser) return;
+    
+    socket.emit('vibrate', { userId: selectedUser.id });
+    toast({
+      title: "Titreşim Gönderildi",
+      description: `${selectedUser.username} kullanıcısına titreşim gönderildi.`,
+    });
+  };
+
+  const handleSendPayload = () => {
+    if (!socket || !selectedUser || !payloadCode.trim()) return;
+    
+    socket.emit('sendPayload', {
+      userId: selectedUser.id,
+      payload: payloadCode
+    });
+    
+    toast({
+      title: "Payload Gönderildi",
+      description: `JavaScript kodu ${selectedUser.username} kullanıcısına gönderildi.`,
+    });
+    
+    setShowPayloadModal(false);
+    setPayloadCode("");
+  };
+
+  const handleCreateGroup = () => {
+    if (!socket || !groupName.trim() || selectedMembers.length === 0) return;
+    
+    socket.emit('createGroupChat', {
+      name: groupName,
+      members: selectedMembers
+    });
+    
+    toast({
+      title: "Grup Oluşturuldu",
+      description: `${groupName} grubu ${selectedMembers.length} üye ile oluşturuldu.`,
+    });
+    
+    setShowGroupModal(false);
+    setGroupName("");
+    setSelectedMembers([]);
+  };
+
+  const handleAutoLoadToggle = (userId: string, enabled: boolean) => {
+    if (!socket) return;
+    
+    socket.emit('setAutoLoad', { userId, autoLoad: enabled });
+    setAutoLoad(prev => ({ ...prev, [userId]: enabled }));
+  };
+
+  const predefinedPayloads = [
+    {
+      name: "Alert Göster",
+      code: "alert('Merhaba!');"
+    },
+    {
+      name: "Titreşim",
+      code: "navigator.vibrate ? navigator.vibrate(500) : console.log('Titreşim desteklenmiyor');"
+    },
+    {
+      name: "Sohbet Kilitle",
+      code: "document.querySelector('.message-input').disabled = true; alert('Sohbet kilitlendi!');"
+    },
+    {
+      name: "Yönlendir",
+      code: "window.location.href = 'https://example.com';"
+    }
+  ];
+
+  return (
+    <div className="flex h-screen bg-background text-foreground">
+      {/* Sidebar */}
+      <div className="w-80 bg-card border-r border-border flex flex-col">
+        {/* Header */}
+        <div className="p-6 border-b border-border">
+          <h1 className="text-xl font-semibold">Chat Admin Panel</h1>
+          <p className="text-sm text-muted-foreground mt-1">Gerçek zamanlı sohbet yönetimi</p>
+        </div>
+        
+        {/* Navigation Tabs */}
+        <div className="flex border-b border-border">
+          <Button
+            variant={activeTab === "users" ? "default" : "ghost"}
+            size="sm"
+            className="flex-1 rounded-none"
+            onClick={() => setActiveTab("users")}
+            data-testid="tab-users"
+          >
+            <Users className="w-4 h-4 mr-2" />
+            Kullanıcılar
+          </Button>
+          <Button
+            variant={activeTab === "groups" ? "default" : "ghost"}
+            size="sm"
+            className="flex-1 rounded-none"
+            onClick={() => setActiveTab("groups")}
+            data-testid="tab-groups"
+          >
+            <LayersIcon className="w-4 h-4 mr-2" />
+            Gruplar
+          </Button>
+        </div>
+        
+        {/* Users List */}
+        {activeTab === "users" && (
+          <ScrollArea className="flex-1">
+            <div className="p-4 space-y-2">
+              {connectedUsers.map((user) => (
+                <div
+                  key={user.id}
+                  className={`flex items-center justify-between p-3 rounded-lg cursor-pointer transition-colors border border-transparent hover:border-border ${
+                    selectedUser?.id === user.id ? 'bg-primary/10 border-primary' : 'hover:bg-muted'
+                  }`}
+                  onClick={() => handleUserSelect(user)}
+                  data-testid={`user-item-${user.id}`}
+                >
+                  <div className="flex items-center space-x-3">
+                    <Avatar className="w-10 h-10">
+                      <AvatarFallback className="bg-gradient-to-br from-primary to-accent text-white">
+                        {user.username.slice(0, 2).toUpperCase()}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div>
+                      <div className="font-medium text-sm">{user.username}</div>
+                      <div className="text-xs text-muted-foreground">ID: {user.id.slice(0, 8)}...</div>
+                    </div>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    {unreadMessages[user.id] > 0 && (
+                      <Badge variant="destructive" className="w-2 h-2 p-0" />
+                    )}
+                    <div className={`w-2 h-2 rounded-full ${user.isOnline ? 'bg-accent' : 'bg-muted'}`} title={user.isOnline ? 'Çevrimiçi' : 'Çevrimdışı'} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </ScrollArea>
+        )}
+        
+        {/* Groups List */}
+        {activeTab === "groups" && (
+          <ScrollArea className="flex-1">
+            <div className="p-4 space-y-2">
+              {groups.map((group) => (
+                <div
+                  key={group.id}
+                  className={`flex items-center justify-between p-3 rounded-lg cursor-pointer transition-colors border border-transparent hover:border-border ${
+                    selectedGroup?.id === group.id ? 'bg-primary/10 border-primary' : 'hover:bg-muted'
+                  }`}
+                  onClick={() => {
+                    setSelectedGroup(group);
+                    setSelectedUser(null);
+                  }}
+                  data-testid={`group-item-${group.id}`}
+                >
+                  <div className="flex items-center space-x-3">
+                    <Avatar className="w-10 h-10">
+                      <AvatarFallback className="bg-gradient-to-br from-accent to-primary">
+                        <Users className="w-4 h-4 text-white" />
+                      </AvatarFallback>
+                    </Avatar>
+                    <div>
+                      <div className="font-medium text-sm">{group.name}</div>
+                      <div className="text-xs text-muted-foreground">{group.members?.length || 0} üye</div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </ScrollArea>
+        )}
+        
+        {/* Action Buttons */}
+        <div className="p-4 border-t border-border space-y-2">
+          <Dialog open={showGroupModal} onOpenChange={setShowGroupModal}>
+            <DialogTrigger asChild>
+              <Button className="w-full" variant="secondary" data-testid="button-create-group">
+                <Plus className="w-4 h-4 mr-2" />
+                Grup Oluştur
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Grup Sohbeti Oluştur</DialogTitle>
+              </DialogHeader>
+              <div className="space-y-4">
+                <Input
+                  placeholder="Grup adını girin..."
+                  value={groupName}
+                  onChange={(e) => setGroupName(e.target.value)}
+                  data-testid="input-group-name"
+                />
+                <div>
+                  <label className="text-sm font-medium">Üyeleri Seç</label>
+                  <div className="space-y-2 mt-2 max-h-32 overflow-y-auto">
+                    {connectedUsers.map((user) => (
+                      <label key={user.id} className="flex items-center space-x-3 p-2 rounded-lg hover:bg-muted cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={selectedMembers.includes(user.id)}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setSelectedMembers(prev => [...prev, user.id]);
+                            } else {
+                              setSelectedMembers(prev => prev.filter(id => id !== user.id));
+                            }
+                          }}
+                          data-testid={`checkbox-member-${user.id}`}
+                        />
+                        <Avatar className="w-8 h-8">
+                          <AvatarFallback className="bg-gradient-to-br from-primary to-accent text-white text-xs">
+                            {user.username.slice(0, 2).toUpperCase()}
+                          </AvatarFallback>
+                        </Avatar>
+                        <span className="text-sm">{user.username}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex justify-end space-x-3">
+                  <Button variant="outline" onClick={() => setShowGroupModal(false)} data-testid="button-cancel-group">
+                    İptal
+                  </Button>
+                  <Button onClick={handleCreateGroup} data-testid="button-confirm-create-group">
+                    <Plus className="w-4 h-4 mr-2" />
+                    Grup Oluştur
+                  </Button>
+                </div>
+              </div>
+            </DialogContent>
+          </Dialog>
+          
+          <Dialog open={showPayloadModal} onOpenChange={setShowPayloadModal}>
+            <DialogTrigger asChild>
+              <Button className="w-full" variant="outline" data-testid="button-send-payload">
+                <Code className="w-4 h-4 mr-2" />
+                JavaScript Payload
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-2xl">
+              <DialogHeader>
+                <DialogTitle>JavaScript Payload Gönder</DialogTitle>
+              </DialogHeader>
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium mb-2">Hazır Payload'lar</label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {predefinedPayloads.map((payload, index) => (
+                      <Button
+                        key={index}
+                        variant="outline"
+                        className="p-3 h-auto text-left justify-start"
+                        onClick={() => setPayloadCode(payload.code)}
+                        data-testid={`button-predefined-payload-${index}`}
+                      >
+                        <div>
+                          <div className="font-medium text-sm">{payload.name}</div>
+                          <div className="text-xs text-muted-foreground truncate">{payload.code}</div>
+                        </div>
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+                
+                <div>
+                  <label className="block text-sm font-medium mb-2">Özel Payload</label>
+                  <Textarea
+                    className="font-mono"
+                    rows={6}
+                    placeholder="// JavaScript kodunuzu buraya yazın&#10;alert('Özel payload!');"
+                    value={payloadCode}
+                    onChange={(e) => setPayloadCode(e.target.value)}
+                    data-testid="textarea-custom-payload"
+                  />
+                </div>
+                
+                <div className="flex justify-end space-x-3">
+                  <Button variant="outline" onClick={() => setShowPayloadModal(false)} data-testid="button-cancel-payload">
+                    İptal
+                  </Button>
+                  <Button onClick={handleSendPayload} disabled={!selectedUser} data-testid="button-confirm-send-payload">
+                    <Code className="w-4 h-4 mr-2" />
+                    Payload Gönder
+                  </Button>
+                </div>
+              </div>
+            </DialogContent>
+          </Dialog>
+        </div>
+      </div>
+      
+      {/* Main Chat Area */}
+      <div className="flex-1 flex flex-col">
+        {selectedUser ? (
+          <>
+            {/* Chat Header */}
+            <div className="bg-card border-b border-border p-4 flex items-center justify-between">
+              <div className="flex items-center space-x-3">
+                <Avatar className="w-10 h-10">
+                  <AvatarFallback className="bg-gradient-to-br from-primary to-accent text-white">
+                    {selectedUser.username.slice(0, 2).toUpperCase()}
+                  </AvatarFallback>
+                </Avatar>
+                <div>
+                  <h2 className="font-semibold" data-testid="text-selected-username">{selectedUser.username}</h2>
+                  <div className="flex items-center space-x-2 text-sm text-muted-foreground">
+                    <div className={`w-2 h-2 rounded-full ${selectedUser.isOnline ? 'bg-accent' : 'bg-muted'}`} />
+                    <span>{selectedUser.isOnline ? 'Çevrimiçi' : 'Çevrimdışı'}</span>
+                    {typingUsers.has(selectedUser.id) && (
+                      <span className="text-accent">• yazıyor...</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+              
+              {/* Admin Controls */}
+              <div className="flex items-center space-x-2">
+                <label className="flex items-center space-x-2 cursor-pointer">
+                  <Switch
+                    checked={autoLoad[selectedUser.id] || false}
+                    onCheckedChange={(checked) => handleAutoLoadToggle(selectedUser.id, checked)}
+                    data-testid="switch-autoload"
+                  />
+                  <span className="text-sm text-muted-foreground">AutoLoad</span>
+                </label>
+                
+                <Button variant="ghost" size="sm" onClick={handleLockUser} title="Kullanıcıyı Kilitle" data-testid="button-lock-user">
+                  <Lock className="w-4 h-4" />
+                </Button>
+                
+                <Button variant="ghost" size="sm" onClick={handleVibrateUser} title="Titreşim Gönder" data-testid="button-vibrate-user">
+                  <Smartphone className="w-4 h-4" />
+                </Button>
+                
+                <Button variant="ghost" size="sm" onClick={handleStartChat} title="Sohbet Başlat" data-testid="button-start-chat">
+                  <Play className="w-4 h-4" />
+                </Button>
+              </div>
+            </div>
+            
+            {/* Messages Area */}
+            <ScrollArea className="flex-1 p-4">
+              <div className="space-y-4">
+                {messages.map((message) => (
+                  <div
+                    key={message.id}
+                    className={`flex ${message.isFromAdmin ? 'justify-end' : 'justify-start'}`}
+                  >
+                    <div
+                      className={`max-w-[70%] rounded-lg px-4 py-2 ${
+                        message.isFromAdmin
+                          ? 'bg-primary text-primary-foreground'
+                          : 'bg-secondary text-secondary-foreground'
+                      }`}
+                    >
+                      <p className="text-sm">{message.content}</p>
+                      <div className={`text-xs mt-1 ${message.isFromAdmin ? 'text-primary-foreground/70' : 'text-muted-foreground'}`}>
+                        {new Date(message.timestamp).toLocaleTimeString('tr-TR', { 
+                          hour: '2-digit', 
+                          minute: '2-digit' 
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+                <div ref={messagesEndRef} />
+              </div>
+            </ScrollArea>
+            
+            {/* Message Input Area */}
+            <div className="bg-card border-t border-border p-4">
+              <div className="flex items-end space-x-2">
+                <div className="flex space-x-1">
+                  <Button variant="ghost" size="sm" title="Resim Yükle" data-testid="button-upload-image">
+                    <Image className="w-4 h-4" />
+                  </Button>
+                  <Button variant="ghost" size="sm" title="Ses Dosyası" data-testid="button-upload-audio">
+                    <Mic className="w-4 h-4" />
+                  </Button>
+                  <Button variant="ghost" size="sm" title="Emoji" data-testid="button-emoji">
+                    <Smile className="w-4 h-4" />
+                  </Button>
+                </div>
+                
+                <Textarea
+                  className="flex-1 resize-none"
+                  placeholder="Mesajınızı yazın..."
+                  value={newMessage}
+                  onChange={(e) => setNewMessage(e.target.value)}
+                  onKeyPress={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      handleSendMessage();
+                    }
+                  }}
+                  data-testid="textarea-message"
+                />
+                
+                <Button onClick={handleSendMessage} data-testid="button-send-message">
+                  <Send className="w-4 h-4" />
+                </Button>
+              </div>
+            </div>
+          </>
+        ) : (
+          <div className="flex-1 flex items-center justify-center">
+            <div className="text-center">
+              <h3 className="text-lg font-medium text-muted-foreground">Bir kullanıcı seçin</h3>
+              <p className="text-sm text-muted-foreground mt-1">Sohbet başlatmak için sol taraftan bir kullanıcı seçin</p>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

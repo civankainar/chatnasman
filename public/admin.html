@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chat System Admin Panel</title>
+    <style>
+        :root {
+            --background: hsl(210, 5%, 12%);
+            --foreground: hsl(210, 5%, 95%);
+            --card: hsl(210, 5%, 15%);
+            --card-foreground: hsl(210, 5%, 95%);
+            --popover: hsl(210, 5%, 15%);
+            --popover-foreground: hsl(210, 5%, 95%);
+            --primary: hsl(214, 80%, 60%);
+            --primary-foreground: hsl(210, 5%, 95%);
+            --secondary: hsl(210, 4%, 22%);
+            --secondary-foreground: hsl(210, 5%, 85%);
+            --muted: hsl(210, 4%, 18%);
+            --muted-foreground: hsl(210, 5%, 65%);
+            --accent: hsl(142, 71%, 45%);
+            --accent-foreground: hsl(210, 5%, 95%);
+            --destructive: hsl(0, 84%, 60%);
+            --destructive-foreground: hsl(210, 5%, 95%);
+            --border: hsl(210, 4%, 25%);
+            --input: hsl(210, 4%, 20%);
+            --ring: hsl(214, 80%, 60%);
+            --radius: 0.5rem;
+            --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+        }
+        
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        body {
+            font-family: var(--font-sans);
+            background: var(--background);
+            color: var(--foreground);
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            overflow: hidden;
+        }
+        
+        .chat-container {
+            display: flex;
+            height: 100vh;
+        }
+        
+        .sidebar {
+            width: 320px;
+            background: var(--card);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .main-chat {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .scrollbar-thin::-webkit-scrollbar {
+            width: 6px;
+        }
+        
+        .scrollbar-thin::-webkit-scrollbar-track {
+            background: var(--muted);
+            border-radius: 3px;
+        }
+        
+        .scrollbar-thin::-webkit-scrollbar-thumb {
+            background: var(--muted-foreground);
+            border-radius: 3px;
+        }
+        
+        .scrollbar-thin::-webkit-scrollbar-thumb:hover {
+            background: var(--border);
+        }
+        
+        .toast {
+            animation: slideInRight 0.3s ease-out;
+        }
+        
+        @keyframes slideInRight {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+        
+        .notification-dot {
+            animation: bounce 2s infinite;
+        }
+        
+        @keyframes bounce {
+            0%, 20%, 53%, 80%, 100% {
+                animation-timing-function: cubic-bezier(0.215, 0.610, 0.355, 1.000);
+                transform: translate3d(0,0,0);
+            }
+            40%, 43% {
+                animation-timing-function: cubic-bezier(0.755, 0.050, 0.855, 0.060);
+                transform: translate3d(0, -10px, 0);
+            }
+            70% {
+                animation-timing-function: cubic-bezier(0.755, 0.050, 0.855, 0.060);
+                transform: translate3d(0, -5px, 0);
+            }
+            90% {
+                transform: translate3d(0,-1px,0);
+            }
+        }
+    </style>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="chat-container">
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <!-- Header -->
+            <div style="padding: 24px; border-bottom: 1px solid var(--border);">
+                <h1 style="font-size: 20px; font-weight: 600; margin: 0;">Chat Admin Panel</h1>
+                <p style="font-size: 14px; color: var(--muted-foreground); margin: 4px 0 0 0;">Gerçek zamanlı sohbet yönetimi</p>
+            </div>
+            
+            <!-- Navigation Tabs -->
+            <div style="display: flex; border-bottom: 1px solid var(--border);">
+                <button id="users-tab" style="flex: 1; padding: 12px 16px; font-size: 14px; font-weight: 500; background: var(--primary); color: var(--primary-foreground); border: none; cursor: pointer;">
+                    <i class="fas fa-users" style="margin-right: 8px;"></i>
+                    Kullanıcılar
+                </button>
+                <button id="groups-tab" style="flex: 1; padding: 12px 16px; font-size: 14px; font-weight: 500; color: var(--muted-foreground); background: transparent; border: none; cursor: pointer;">
+                    <i class="fas fa-layer-group" style="margin-right: 8px;"></i>
+                    Gruplar
+                </button>
+            </div>
+            
+            <!-- Connected Users List -->
+            <div id="users-list" style="flex: 1; overflow-y: auto;" class="scrollbar-thin">
+                <div id="users-container" style="padding: 16px; display: flex; flex-direction: column; gap: 8px;">
+                    <!-- Users will be populated here -->
+                </div>
+            </div>
+            
+            <!-- Groups List -->
+            <div id="groups-list" style="flex: 1; overflow-y: auto; display: none;" class="scrollbar-thin">
+                <div id="groups-container" style="padding: 16px; display: flex; flex-direction: column; gap: 8px;">
+                    <!-- Groups will be populated here -->
+                </div>
+            </div>
+            
+            <!-- Action Buttons -->
+            <div style="padding: 16px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px;">
+                <button id="create-group-btn" style="width: 100%; padding: 8px 16px; background: var(--accent); color: var(--accent-foreground); border: none; border-radius: var(--radius); cursor: pointer; font-size: 14px; font-weight: 500;">
+                    <i class="fas fa-plus" style="margin-right: 8px;"></i>
+                    Grup Oluştur
+                </button>
+                <button id="send-payload-btn" style="width: 100%; padding: 8px 16px; background: var(--secondary); color: var(--secondary-foreground); border: none; border-radius: var(--radius); cursor: pointer; font-size: 14px; font-weight: 500;">
+                    <i class="fas fa-code" style="margin-right: 8px;"></i>
+                    JavaScript Payload
+                </button>
+            </div>
+        </div>
+        
+        <!-- Main Chat Area -->
+        <div class="main-chat">
+            <div id="chat-content" style="flex: 1; display: flex; align-items: center; justify-content: center;">
+                <div style="text-align: center;">
+                    <h3 style="font-size: 18px; font-weight: 500; color: var(--muted-foreground); margin: 0;">Bir kullanıcı seçin</h3>
+                    <p style="font-size: 14px; color: var(--muted-foreground); margin: 4px 0 0 0;">Sohbet başlatmak için sol taraftan bir kullanıcı seçin</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toast-container" style="position: fixed; top: 16px; right: 16px; z-index: 50; display: flex; flex-direction: column; gap: 8px;">
+    </div>
+
+    <!-- Payload Modal -->
+    <div id="payload-modal" style="position: fixed; inset: 0; background: rgba(0, 0, 0, 0.5); display: none; align-items: center; justify-content: center; z-index: 50;">
+        <div style="background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); width: 100%; max-width: 768px; margin: 16px;">
+            <div style="padding: 24px; border-bottom: 1px solid var(--border);">
+                <h3 style="font-size: 18px; font-weight: 600; margin: 0;">JavaScript Payload Gönder</h3>
+                <p style="font-size: 14px; color: var(--muted-foreground); margin: 4px 0 0 0;">Seçili kullanıcıya çalıştırılacak JavaScript kodu</p>
+            </div>
+            
+            <div style="padding: 24px;">
+                <div style="display: flex; flex-direction: column; gap: 16px;">
+                    <!-- Predefined Payloads -->
+                    <div>
+                        <label style="display: block; font-size: 14px; font-weight: 500; margin-bottom: 8px;">Hazır Payload'lar</label>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                            <button class="predefined-payload" data-payload="alert('Merhaba!');" style="padding: 12px; background: var(--muted); border-radius: var(--radius); text-align: left; border: none; cursor: pointer; color: var(--foreground);">
+                                <div style="font-weight: 500; font-size: 14px;">Alert Göster</div>
+                                <div style="font-size: 12px; color: var(--muted-foreground);">alert('Merhaba!');</div>
+                            </button>
+                            <button class="predefined-payload" data-payload="navigator.vibrate ? navigator.vibrate(500) : console.log('Titreşim desteklenmiyor');" style="padding: 12px; background: var(--muted); border-radius: var(--radius); text-align: left; border: none; cursor: pointer; color: var(--foreground);">
+                                <div style="font-weight: 500; font-size: 14px;">Titreşim</div>
+                                <div style="font-size: 12px; color: var(--muted-foreground);">navigator.vibrate(500);</div>
+                            </button>
+                            <button class="predefined-payload" data-payload="document.querySelector('.message-input').disabled = true; alert('Sohbet kilitlendi!');" style="padding: 12px; background: var(--muted); border-radius: var(--radius); text-align: left; border: none; cursor: pointer; color: var(--foreground);">
+                                <div style="font-weight: 500; font-size: 14px;">Sohbet Kilitle</div>
+                                <div style="font-size: 12px; color: var(--muted-foreground);">Giriş alanını devre dışı bırak</div>
+                            </button>
+                            <button class="predefined-payload" data-payload="window.location.href = 'https://example.com';" style="padding: 12px; background: var(--muted); border-radius: var(--radius); text-align: left; border: none; cursor: pointer; color: var(--foreground);">
+                                <div style="font-weight: 500; font-size: 14px;">Yönlendir</div>
+                                <div style="font-size: 12px; color: var(--muted-foreground);">Başka sayfaya yönlendir</div>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Custom Payload -->
+                    <div>
+                        <label style="display: block; font-size: 14px; font-weight: 500; margin-bottom: 8px;">Özel Payload</label>
+                        <textarea 
+                            id="custom-payload"
+                            style="width: 100%; background: var(--input); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; font-size: 14px; font-family: monospace; resize: none; color: var(--foreground);" 
+                            rows="6"
+                            placeholder="// JavaScript kodunuzu buraya yazın&#10;alert('Özel payload!');"
+                        ></textarea>
+                    </div>
+                </div>
+            </div>
+            
+            <div style="padding: 24px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 12px;">
+                <button id="close-payload-modal" style="padding: 8px 16px; background: var(--secondary); color: var(--secondary-foreground); border: none; border-radius: var(--radius); cursor: pointer;">
+                    İptal
+                </button>
+                <button id="send-payload" style="padding: 8px 16px; background: var(--primary); color: var(--primary-foreground); border: none; border-radius: var(--radius); cursor: pointer;">
+                    <i class="fas fa-code" style="margin-right: 8px;"></i>
+                    Payload Gönder
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Group Modal -->
+    <div id="group-modal" style="position: fixed; inset: 0; background: rgba(0, 0, 0, 0.5); display: none; align-items: center; justify-content: center; z-index: 50;">
+        <div style="background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); width: 100%; max-width: 448px; margin: 16px;">
+            <div style="padding: 24px; border-bottom: 1px solid var(--border);">
+                <h3 style="font-size: 18px; font-weight: 600; margin: 0;">Grup Sohbeti Oluştur</h3>
+                <p style="font-size: 14px; color: var(--muted-foreground); margin: 4px 0 0 0;">Yeni bir grup sohbeti başlatın</p>
+            </div>
+            
+            <div style="padding: 24px; display: flex; flex-direction: column; gap: 16px;">
+                <div>
+                    <label style="display: block; font-size: 14px; font-weight: 500; margin-bottom: 8px;">Grup Adı</label>
+                    <input 
+                        id="group-name"
+                        type="text" 
+                        style="width: 100%; background: var(--input); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; font-size: 14px; color: var(--foreground);" 
+                        placeholder="Grup adını girin..."
+                    />
+                </div>
+                
+                <div>
+                    <label style="display: block; font-size: 14px; font-weight: 500; margin-bottom: 8px;">Üyeleri Seç</label>
+                    <div id="group-members" style="display: flex; flex-direction: column; gap: 8px; max-height: 128px; overflow-y: auto;" class="scrollbar-thin">
+                        <!-- Members will be populated here -->
+                    </div>
+                </div>
+            </div>
+            
+            <div style="padding: 24px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 12px;">
+                <button id="close-group-modal" style="padding: 8px 16px; background: var(--secondary); color: var(--secondary-foreground); border: none; border-radius: var(--radius); cursor: pointer;">
+                    İptal
+                </button>
+                <button id="create-group" style="padding: 8px 16px; background: var(--accent); color: var(--accent-foreground); border: none; border-radius: var(--radius); cursor: pointer;">
+                    <i class="fas fa-plus" style="margin-right: 8px;"></i>
+                    Grup Oluştur
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        // Redirect to React admin panel
+        window.location.href = '/admin';
+    </script>
+</body>
+</html>
