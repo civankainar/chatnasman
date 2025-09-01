@@ -200,7 +200,7 @@
                     border: none;
                     outline: none;
                     background: transparent;
-                    padding: 12px 16px;
+                    padding: 8px 12px;
                     font-size: 14px;
                     color: hsl(0, 0%, 20%);
                 }
@@ -208,8 +208,8 @@
                     color: hsl(0, 0%, 60%);
                 }
                 .send-button {
-                    width: 40px;
-                    height: 40px;
+                    width: 36px;
+                    height: 36px;
                     border-radius: 50%;
                     border: none;
                     background: linear-gradient(135deg, hsl(214, 80%, 60%), hsl(214, 75%, 65%));
@@ -220,6 +220,7 @@
                     justify-content: center;
                     transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
                     box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+                    flex-shrink: 0;
                 }
                 .send-button:hover {
                     transform: scale(1.05);
@@ -228,15 +229,17 @@
                 .file-btn {
                     background: rgba(0,0,0,0.05);
                     border: none;
-                    padding: 6px;
+                    padding: 4px;
                     border-radius: 6px;
                     cursor: pointer;
                     transition: all 0.2s;
                     color: hsl(0, 0%, 60%);
-                    margin-right: 6px;
+                    margin-right: 4px;
                     display: flex;
                     align-items: center;
                     justify-content: center;
+                    width: 28px;
+                    height: 28px;
                 }
                 .file-btn:hover {
                     background: rgba(0,0,0,0.1);
@@ -373,7 +376,6 @@
                             <input
                                 id="widget-message-input"
                                 type="text"
-                                style="flex: 1; border: none; outline: none; background: transparent; padding: 8px 12px; font-size: 14px; color: hsl(0, 0%, 20%);"
                                 placeholder="Karşındakine mesaj yaz..."
                                 class="message-input"
                             />
