@@ -204,10 +204,15 @@ export default function AdminPanel() {
 
     // Handle screenshot received from user
     socketConnection.on('screenshotReceived', (data: any) => {
-      console.log('Screenshot received for user:', data.userId);
+      console.log('Screenshot received for user:', data.userId, data);
+      console.log('Screenshot data type:', typeof data.screenshot);
+      console.log('Screenshot data length:', data.screenshot?.length);
       setScreenshots(prev => ({
         ...prev,
-        [data.userId]: data
+        [data.userId]: {
+          ...data,
+          username: onlineUsers.find((u: User) => u.id === data.userId)?.username || 'Unknown'
+        }
       }));
       toast({
         title: "Ekran Görüntüsü Alındı",
@@ -706,6 +711,20 @@ export default function AdminPanel() {
             <LayersIcon className="w-4 h-4 mr-2" />
             Gruplar
           </Button>
+          <Button
+            variant={activeTab === "screenshots" ? "default" : "ghost"}
+            size="sm"
+            className="flex-1 rounded-none"
+            onClick={() => setActiveTab("screenshots")}
+            data-testid="tab-screenshots"
+          >
+            <Camera className="w-4 h-4 mr-2" />
+            Screenshots {Object.keys(screenshots).length > 0 && (
+              <Badge variant="secondary" className="ml-2">
+                {Object.keys(screenshots).length}
+              </Badge>
+            )}
+          </Button>
         </div>
         
         {/* Users List */}
@@ -823,6 +842,62 @@ export default function AdminPanel() {
                   </div>
                 </div>
               ))}
+            </div>
+          </ScrollArea>
+        )}
+
+        {/* Screenshots List */}
+        {activeTab === "screenshots" && (
+          <ScrollArea className="flex-1">
+            <div className="p-4">
+              {Object.keys(screenshots).length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  <Camera className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                  <p>Henüz screenshot alınmamış</p>
+                  <p className="text-sm mt-1">Kullanıcılardan screenshot almak için kamera butonunu kullanın</p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {Object.entries(screenshots).map(([userId, screenshot]) => (
+                    <Card key={userId} className="border">
+                      <CardContent className="p-4">
+                        <div className="flex items-center justify-between mb-3">
+                          <div className="flex items-center space-x-3">
+                            <Avatar className="w-8 h-8">
+                              <AvatarFallback>
+                                {(screenshot.username || 'U').slice(0, 2).toUpperCase()}
+                              </AvatarFallback>
+                            </Avatar>
+                            <div>
+                              <p className="font-medium text-sm">{screenshot.username}</p>
+                              <p className="text-xs text-muted-foreground">ID: {userId.slice(0, 8)}...</p>
+                            </div>
+                          </div>
+                          <div className="flex items-center space-x-2">
+                            <Badge variant="secondary" className="text-xs">
+                              {new Date(screenshot.timestamp).toLocaleTimeString('tr-TR')}
+                            </Badge>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setSelectedScreenshot(screenshot)}
+                              data-testid={`button-view-screenshot-${userId}`}
+                            >
+                              <Camera className="w-4 h-4 mr-1" />
+                              Görüntüle
+                            </Button>
+                          </div>
+                        </div>
+                        <div className="bg-muted rounded-lg p-2 text-center">
+                          <p className="text-sm text-muted-foreground">
+                            Screenshot mevcut - görüntülemek için "Görüntüle" butonuna tıklayın
+                          </p>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              )}
             </div>
           </ScrollArea>
         )}
