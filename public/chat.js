@@ -464,8 +464,10 @@
     function initSocket() {
         socket = io(SOCKET_URL, {
             path: '/socket.io',
-            transports: ['websocket', 'polling'],
-            forceNew: true
+            transports: ['polling', 'websocket'],
+            forceNew: true,
+            upgrade: true,
+            rememberUpgrade: false
         });
 
         socket.on('connect', () => {
