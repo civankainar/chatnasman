@@ -520,8 +520,8 @@
         });
 
         socket.on('initChat', () => {
+            console.log('initChat event received - AutoLoad is enabled for this user');
             chatEnabled = true;
-            console.log('initChat event received');
             
             // Show widget when chat is enabled
             const widget = document.querySelector('.chat-widget');

@@ -193,8 +193,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Check user settings for autoload
       try {
         const userSettings = await storage.getUserSettings(user.id);
+        console.log(`AutoLoad check for ${user.username} (${user.id}):`, userSettings ? userSettings.chatEnabled : 'no settings');
         if (userSettings && userSettings.chatEnabled) {
+          console.log(`Sending initChat to ${user.username} - AutoLoad is enabled`);
           socket.emit('initChat');
+        } else {
+          console.log(`AutoLoad disabled for ${user.username} - widget will remain hidden`);
         }
       } catch (error) {
         console.error('Error checking user settings:', error);
