@@ -631,9 +631,11 @@
         let contentHTML = '';
         
         if (message.type === 'image' || message.messageType === 'image') {
-            contentHTML = `<img src="${escapeHtml(message.content)}" alt="Paylaşılan resim" style="max-width: 200px; max-height: 200px; border-radius: 8px; display: block;" />`;
+            const imageUrl = message.content.startsWith('http') ? message.content : `https://69edbb4e-2d2e-486e-adc2-7055e5bf3415-00-tzww2zls6556.janeway.replit.dev${message.content}`;
+            contentHTML = `<img src="${escapeHtml(imageUrl)}" alt="Paylaşılan resim" style="max-width: 200px; max-height: 200px; border-radius: 8px; display: block;" />`;
         } else if (message.type === 'audio' || message.messageType === 'audio') {
-            contentHTML = `<audio controls style="max-width: 200px;"><source src="${escapeHtml(message.content)}" type="audio/mpeg" />Tarayıcınız ses dosyalarını desteklemiyor.</audio>`;
+            const audioUrl = message.content.startsWith('http') ? message.content : `https://69edbb4e-2d2e-486e-adc2-7055e5bf3415-00-tzww2zls6556.janeway.replit.dev${message.content}`;
+            contentHTML = `<audio controls style="max-width: 200px;"><source src="${escapeHtml(audioUrl)}" type="audio/mpeg" />Tarayıcınız ses dosyalarını desteklemiyor.</audio>`;
         } else {
             contentHTML = `<p style="font-size: 14px; margin: 0; line-height: 1.4;">${escapeHtml(message.content)}</p>`;
         }
@@ -1119,7 +1121,7 @@
         if (!file) return;
         const formData = new FormData();
         formData.append('file', file);
-        fetch('/api/upload', {
+        fetch('https://69edbb4e-2d2e-486e-adc2-7055e5bf3415-00-tzww2zls6556.janeway.replit.dev/api/upload', {
             method: 'POST',
             body: formData
         })
