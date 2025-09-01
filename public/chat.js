@@ -103,8 +103,12 @@
                     justify-content: center; 
                     box-shadow: 0 4px 20px rgba(0,0,0,0.25); 
                     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-                    position: relative;
+                    position: fixed !important;
+                    right: 20px !important;
+                    bottom: 20px !important;
+                    z-index: 10001;
                     overflow: hidden;
+                    transform: translateX(0) translateY(0) scale(1) !important;
                 }
                 .chat-bubble:hover { 
                     transform: scale(1.1); 
@@ -135,6 +139,10 @@
                     flex-direction: column; 
                     width: 350px; 
                     border: 1px solid rgba(0,0,0,0.1);
+                    position: fixed !important;
+                    right: 20px !important;
+                    bottom: 90px !important;
+                    z-index: 10000;
                     transform: translateY(20px) scale(0.95);
                     opacity: 0;
                     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -861,10 +869,10 @@
             chatBubble.addEventListener('click', () => {
                 console.log('Chat bubble clicked');
                 
-                // Add click animation to bubble without moving it
-                chatBubble.style.transform = 'scale(0.95)';
+                // Add click animation to bubble without moving it from fixed position
+                chatBubble.style.transform = 'translateX(0) translateY(0) scale(0.95) !important';
                 setTimeout(() => {
-                    chatBubble.style.transform = 'scale(1)';
+                    chatBubble.style.transform = 'translateX(0) translateY(0) scale(1) !important';
                 }, 150);
                 
                 const chatWindow = document.getElementById('chat-window');
