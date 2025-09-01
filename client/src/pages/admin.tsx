@@ -86,23 +86,24 @@ export default function AdminPanel() {
     });
 
     socketConnection.on('newMessage', (message: Message) => {
-      setMessages(prev => [...prev, message]);
+      // Update unread count for all incoming messages
+      if (message.senderId) {
+        setUnreadMessages(prev => ({
+          ...prev,
+          [message.senderId!]: (prev[message.senderId!] || 0) + 1
+        }));
+      }
       
       // Show toast notification
-      if (!selectedUser || message.senderId !== selectedUser.id) {
-        toast({
-          title: "Yeni Mesaj",
-          description: `${message.senderUsername}: ${message.content}`,
-        });
-        
-        // Update unread count
-        if (message.senderId) {
-          setUnreadMessages(prev => ({
-            ...prev,
-            [message.senderId!]: (prev[message.senderId!] || 0) + 1
-          }));
-        }
-      }
+      toast({
+        title: "Yeni Mesaj",
+        description: `${message.senderUsername}: ${message.content}`,
+      });
+    });
+
+    // Handle chat history response
+    socketConnection.on('chatHistory', (history: Message[]) => {
+      setMessages(history);
     });
 
     socketConnection.on('userTyping', ({ userId, username }: { userId: string; username: string }) => {
@@ -128,6 +129,16 @@ export default function AdminPanel() {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
+  // Update unread count when user is selected
+  useEffect(() => {
+    if (selectedUser) {
+      setUnreadMessages(prev => ({
+        ...prev,
+        [selectedUser.id]: 0
+      }));
+    }
+  }, [selectedUser]);
+
   const handleUserSelect = async (user: User) => {
     setSelectedUser(user);
     setSelectedGroup(null);
@@ -138,8 +149,10 @@ export default function AdminPanel() {
       [user.id]: 0
     }));
     
-    // Load chat history (implement this endpoint if needed)
-    setMessages([]); // For now, start fresh
+    // Load chat history for this specific user
+    if (socket) {
+      socket.emit('getChatHistory', { userId: user.id });
+    }
   };
 
   const handleSendMessage = () => {

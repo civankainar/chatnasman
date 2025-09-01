@@ -341,12 +341,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
     });
 
-    // Get chat history
+    // Get chat history (for admin)
     socket.on('getChatHistory', async (data) => {
-      const user = connectedUsers.get(socket.id);
-      if (!user) return;
+      const { userId } = data;
+      if (!userId) return;
       
-      const messages = await storage.getMessagesByUsers(user.id);
+      // Get messages between admin and specific user
+      const messages = await storage.getMessagesByUsers(userId);
       socket.emit('chatHistory', messages);
     });
 
