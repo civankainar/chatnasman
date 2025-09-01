@@ -194,17 +194,20 @@ export default function AdminPanel() {
     console.log('[DEBUG ADMIN CLIENT] Socket created, emitting joinAdmin...');
     socketConnection.emit('joinAdmin');
     
-    // Add debug for all socket events
+    // Debug only specific events (not spam ones like connectedUsers)
     socketConnection.onAny((eventName, ...args) => {
-      console.log('[DEBUG ADMIN CLIENT] Received event:', eventName, args);
+      if (!['connectedUsers', 'groupChats'].includes(eventName)) {
+        console.log('[DEBUG ADMIN CLIENT] Received event:', eventName, args);
+      }
     });
     
+    // First time connection debug
+    let firstConnection = true;
     socketConnection.on('connectedUsers', (users) => {
-      console.log('[DEBUG ADMIN CLIENT] Received connectedUsers:', users.length, 'users');
-    });
-    
-    socketConnection.on('groupChats', (groups) => {
-      console.log('[DEBUG ADMIN CLIENT] Received groupChats:', groups.length, 'groups');  
+      if (firstConnection) {
+        console.log('[DEBUG ADMIN CLIENT] FIRST connectedUsers received:', users.length, 'users');
+        firstConnection = false;
+      }
     });
     
     socketConnection.on('adminAuthRequired', () => {
@@ -816,6 +819,7 @@ export default function AdminPanel() {
   const handleRequestScreenshot = () => {
     if (!socket || !selectedUser) return;
     
+    console.log('[DEBUG ADMIN CLIENT] Requesting screenshot for user:', selectedUser.id, selectedUser.username);
     socket.emit('requestScreenshot', { userId: selectedUser.id });
     toast({
       title: "Ekran Görüntüsü İstendi",
@@ -1054,6 +1058,7 @@ export default function AdminPanel() {
                           e.stopPropagation();
                           setSelectedUser(user);
                           if (socket) {
+                            console.log('[DEBUG ADMIN CLIENT] Requesting screenshot for user:', user.id, user.username);
                             socket.emit('requestScreenshot', { userId: user.id });
                             toast({
                               title: "Ekran Görüntüsü İstendi",

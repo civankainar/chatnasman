@@ -473,16 +473,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
     // Request screenshot from user
     socket.on('requestScreenshot', (data) => {
+      console.log('[DEBUG] Screenshot request received from admin for userId:', data.userId);
       const { userId } = data;
       
       const userSocket = Array.from(connectedUsers.entries())
         .find(([_, user]) => user.id === userId)?.[0];
       
       if (userSocket) {
+        console.log('[DEBUG] Found user socket, sending requestScreenshot to user:', userId);
         const userSocketObj = io.sockets.sockets.get(userSocket);
         if (userSocketObj) {
           userSocketObj.emit('requestScreenshot');
+        } else {
+          console.log('[DEBUG] ERROR: Could not get socket object for user:', userId);
         }
+      } else {
+        console.log('[DEBUG] ERROR: No socket found for userId:', userId);
+        console.log('[DEBUG] Available users:', Array.from(connectedUsers.entries()).map(([k, v]) => `${k}: ${v.username} (${v.id})`));
       }
     });
 
