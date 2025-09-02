@@ -36,7 +36,10 @@ import {
   MicOff,
   Info,
   Edit2,
-  Check
+  Check,
+  Lock,
+  LogOut,
+  KeyRound
 } from "lucide-react";
 
 interface ExtensionData {
@@ -79,12 +82,24 @@ export default function ExtensionsAdmin() {
   const [editingName, setEditingName] = useState<string | null>(null);
   const [tempName, setTempName] = useState<string>("");
   const [isRecording, setIsRecording] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [password, setPassword] = useState("");
+  const [passwordError, setPasswordError] = useState("");
+
+  // Password for extensions panel
+  const PANEL_PASSWORD = "admin2024";
 
   // Load custom names from localStorage on mount
   useEffect(() => {
     const savedNames = localStorage.getItem('extensionCustomNames');
     if (savedNames) {
       setCustomNames(JSON.parse(savedNames));
+    }
+    
+    // Check if already authenticated in this session
+    const authStatus = sessionStorage.getItem('extensionPanelAuth');
+    if (authStatus === 'true') {
+      setIsAuthenticated(true);
     }
   }, []);
 
@@ -103,7 +118,34 @@ export default function ExtensionsAdmin() {
     setTempName(customNames[extensionId] || '');
   };
 
+  // Handle login
+  const handleLogin = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (password === PANEL_PASSWORD) {
+      setIsAuthenticated(true);
+      sessionStorage.setItem('extensionPanelAuth', 'true');
+      setPassword('');
+      setPasswordError('');
+    } else {
+      setPasswordError('Hatalı şifre! Lütfen tekrar deneyin.');
+    }
+  };
+
+  // Handle logout
+  const handleLogout = () => {
+    setIsAuthenticated(false);
+    sessionStorage.removeItem('extensionPanelAuth');
+    setSelectedExtension(null);
+    setBrowserData([]);
+    setCurrentTabs([]);
+  };
+
   useEffect(() => {
+    // Only connect to socket if authenticated
+    if (!isAuthenticated) {
+      return;
+    }
+
     // Connect to socket
     const newSocket = io({
       path: "/socket.io",
@@ -181,7 +223,7 @@ export default function ExtensionsAdmin() {
       clearInterval(interval);
       newSocket.disconnect();
     };
-  }, []);
+  }, [isAuthenticated]);
 
   const sendCommand = (action: string, params: any = {}) => {
     if (!socket || !selectedExtension) {
@@ -242,15 +284,80 @@ export default function ExtensionsAdmin() {
 
   const selectedExtensionData = extensions.find(ext => ext.extensionId === selectedExtension);
 
+  // Show login form if not authenticated
+  if (!isAuthenticated) {
+    return (
+      <div className="container mx-auto p-4 max-w-md mt-20">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Lock className="w-5 h-5" />
+              Extension Panel Girişi
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleLogin} className="space-y-4">
+              <div>
+                <label htmlFor="password" className="block text-sm font-medium mb-2">
+                  Şifre
+                </label>
+                <div className="relative">
+                  <KeyRound className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                  <Input
+                    id="password"
+                    type="password"
+                    value={password}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      setPasswordError('');
+                    }}
+                    placeholder="Şifrenizi girin"
+                    className="pl-10"
+                    autoFocus
+                  />
+                </div>
+              </div>
+              {passwordError && (
+                <Alert variant="destructive">
+                  <AlertTriangle className="h-4 w-4" />
+                  <AlertDescription>{passwordError}</AlertDescription>
+                </Alert>
+              )}
+              <Button type="submit" className="w-full">
+                <Lock className="w-4 h-4 mr-2" />
+                Giriş Yap
+              </Button>
+            </form>
+            <div className="mt-4 text-sm text-muted-foreground text-center">
+              Bu panel yalnızca yetkili kullanıcılar içindir.
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   return (
     <div className="container mx-auto p-4 max-w-full">
       <div className="mb-6">
-        <h1 className="text-3xl font-bold flex items-center gap-2">
-          <Monitor /> Chrome Extension Kontrol Paneli
-        </h1>
-        <p className="text-muted-foreground mt-2">
-          Bağlı tarayıcı uzantılarını izleyin ve kontrol edin
-        </p>
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-3xl font-bold flex items-center gap-2">
+              <Monitor /> Chrome Extension Kontrol Paneli
+            </h1>
+            <p className="text-muted-foreground mt-2">
+              Bağlı tarayıcı uzantılarını izleyin ve kontrol edin
+            </p>
+          </div>
+          <Button
+            variant="outline"
+            onClick={handleLogout}
+            className="flex items-center gap-2"
+          >
+            <LogOut className="w-4 h-4" />
+            Çıkış Yap
+          </Button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-4 gap-6">
