@@ -3,11 +3,15 @@ import { Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 // Security configuration
 export const SECURITY_CONFIG = {
-  MAX_REQUESTS_PER_MINUTE: 60,
-  MAX_WIDGET_MESSAGES_PER_MINUTE: 10,
+  MAX_REQUESTS_PER_MINUTE: 300, // Artırıldı: Extension ve widget trafiği için
+  MAX_WIDGET_MESSAGES_PER_MINUTE: 60, // Artırıldı: Daha rahat mesajlaşma için
   MAX_ADMIN_LOGIN_ATTEMPTS: 5,
   ADMIN_LOGIN_WINDOW_MS: 15 * 60 * 1000, // 15 minutes
   SESSION_SECRET: process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex'),
@@ -21,7 +25,7 @@ export const SECURITY_CONFIG = {
 };
 
 // IP blacklist management
-const BLACKLIST_FILE = path.join(__dirname, 'blacklist.json');
+const BLACKLIST_FILE = path.join(process.cwd(), 'blacklist.json');
 let ipBlacklist: Set<string> = new Set();
 let loginAttempts: Map<string, { count: number; firstAttempt: number }> = new Map();
 
@@ -144,7 +148,7 @@ const socketMessageCounts = new Map<string, { count: number; resetTime: number }
 export function socketRateLimiter(socketId: string, eventName: string): boolean {
   const now = Date.now();
   const key = `${socketId}:${eventName}`;
-  const limit = eventName === 'message' ? 10 : 30; // Different limits for different events
+  const limit = eventName === 'message' ? 60 : 100; // Artırıldı: Daha rahat iletişim için
   
   let data = socketMessageCounts.get(key);
   
@@ -206,7 +210,7 @@ export function logSecurityEvent(event: string, details: any) {
   
   // Save to security log file
   try {
-    const logFile = path.join(__dirname, 'security.log');
+    const logFile = path.join(process.cwd(), 'security.log');
     fs.appendFileSync(logFile, JSON.stringify(logEntry) + '\n');
   } catch (error) {
     console.error('Error writing security log:', error);

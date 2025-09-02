@@ -186,7 +186,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     // Read security logs
     let logs: any[] = [];
     try {
-      const logFile = path.join(__dirname, 'security.log');
+      const logFile = path.join(process.cwd(), 'security.log');
       if (fs.existsSync(logFile)) {
         const logData = fs.readFileSync(logFile, 'utf-8');
         logs = logData.split('\n')
