@@ -231,9 +231,10 @@
               });
               
               socket.on('connect', () => {
-                socket.emit('userJoin', { 
+                socket.emit('join', { 
                   username: 'Ziyaretçi-' + userId.substr(-4),
-                  userId: userId 
+                  userId: userId,
+                  currentUrl: window.location.href // Kullanıcının bulunduğu tam URL
                 });
               });
               

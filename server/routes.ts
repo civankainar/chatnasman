@@ -524,10 +524,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
     // User joins the chat
     socket.on('join', async (data) => {
-      const { username, userId } = data;
+      const { username, userId, currentUrl } = data;
       
-      // Get URL from referer header
-      const userUrl = socket.request.headers.referer || 'Unknown URL';
+      // Get URL from currentUrl (sent by widget) or fall back to referer header
+      const userUrl = currentUrl || socket.request.headers.referer || 'Unknown URL';
       
       // Check for localStorage cleanup scenario:
       // If no userId but a user with same username exists, cleanup old user
