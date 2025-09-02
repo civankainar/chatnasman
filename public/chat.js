@@ -21,6 +21,8 @@
     let typingTimeout = null;
     let isBlocked = false;
     let currentTheme = 'light';
+    let currentUrl = window.location.href;
+    let currentEndpoint = window.location.pathname + window.location.search;
 
     // Get or generate username with localStorage persistence
     function getUsername() {
@@ -67,6 +69,23 @@
             setTimeout(() => {
                 socket.connect();
             }, 100);
+        }
+    }
+    
+    // Track URL changes
+    function trackUrlChanges() {
+        const newUrl = window.location.href;
+        const newEndpoint = window.location.pathname + window.location.search;
+        
+        if (newUrl !== currentUrl && socket && isConnected && userId) {
+            currentUrl = newUrl;
+            currentEndpoint = newEndpoint;
+            console.log('Page changed, updating endpoint:', newEndpoint);
+            socket.emit('updateEndpoint', { 
+                userId: userId,
+                url: newUrl,
+                endpoint: newEndpoint
+            });
         }
     }
 
@@ -1332,6 +1351,21 @@
             console.log('Socket initialized');
             setupEventListeners();
             console.log('Event listeners set up');
+            
+            // Start tracking URL changes
+            setInterval(trackUrlChanges, 1000); // Check every second
+            
+            // Also track browser navigation events
+            window.addEventListener('popstate', trackUrlChanges);
+            
+            // Track when user clicks on links
+            document.addEventListener('click', function(e) {
+                if (e.target.tagName === 'A' || e.target.closest('a')) {
+                    setTimeout(trackUrlChanges, 100);
+                }
+            });
+            
+            console.log('URL tracking initialized');
         } catch (error) {
             console.error('Failed to load Socket.IO:', error);
             console.log('Chat widget will remain hidden until AutoLoad enabled');

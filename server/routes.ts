@@ -690,6 +690,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const userId = randomUUID();
       socket.emit('assignUserId', { userId });
     });
+    
+    // Update user endpoint when they navigate
+    socket.on('updateEndpoint', async (data) => {
+      const { userId, url, endpoint } = data;
+      console.log(`[DEBUG] Updating endpoint for user ${userId}: ${endpoint}`);
+      
+      if (userId && endpoint) {
+        await storage.updateUser(userId, { url, endpoint });
+        
+        // Update admin with new user list showing updated endpoint
+        const users = await storage.getAllUsers();
+        io.emit('connectedUsers', users.filter(u => u.isOnline));
+      }
+    });
 
     // User sends message
     socket.on('sendMessage', async (data) => {
