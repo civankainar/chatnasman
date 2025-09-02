@@ -363,7 +363,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Send current widget list
       const widgetList = Array.from(controlWidgets.entries()).map(([id, info]) => ({
         id,
-        username: id.split('_')[1] || 'Unknown',
+        username: id, // ID is now the username itself
         url: info.url || 'Unknown',
         isOnline: true
       }));
@@ -416,7 +416,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (controlPanelWs && controlPanelWs.readyState === WebSocket.OPEN) {
         const widgetList = Array.from(controlWidgets.entries()).map(([id, info]) => ({
           id,
-          username: id.split('_')[1] || 'Unknown', 
+          username: id, // ID is now the username itself
           url: info.url,
           isOnline: true
         }));
@@ -449,7 +449,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (controlPanelWs && controlPanelWs.readyState === WebSocket.OPEN) {
           const widgetList = Array.from(controlWidgets.entries()).map(([id, info]) => ({
             id,
-            username: id.split('_')[1] || 'Unknown',
+            username: id, // ID is now the username itself
             url: info.url,
             isOnline: true
           }));
