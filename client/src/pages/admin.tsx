@@ -7,12 +7,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Card, CardContent } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Label } from "@/components/ui/label";
 import { 
   Users, 
   LayersIcon, 
@@ -38,7 +39,9 @@ import {
   FileDown,
   StickyNote,
   MessageSquare,
-  Palette
+  Palette,
+  Save,
+  Trash
 } from "lucide-react";
 
 interface User {
@@ -114,6 +117,12 @@ export default function AdminPanel() {
   const [showDashboard, setShowDashboard] = useState(false);
   const [messageSearchQuery, setMessageSearchQuery] = useState("");
   const [showSearchModal, setShowSearchModal] = useState(false);
+  const [savedPayloads, setSavedPayloads] = useState<{ name: string; code: string }[]>(() => {
+    const saved = localStorage.getItem('adminSavedPayloads');
+    return saved ? JSON.parse(saved) : [];
+  });
+  const [showSavePayloadModal, setShowSavePayloadModal] = useState(false);
+  const [newPayloadName, setNewPayloadName] = useState("");
   
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const selectedUserRef = useRef<User | null>(null);
@@ -794,6 +803,40 @@ export default function AdminPanel() {
     setPayloadCode("");
   };
 
+  const handleSavePayload = () => {
+    if (!payloadCode.trim() || !newPayloadName.trim()) {
+      toast({
+        title: "Hata",
+        description: "Payload adı ve kodu boş olamaz.",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    const newSavedPayloads = [...savedPayloads, { name: newPayloadName, code: payloadCode }];
+    setSavedPayloads(newSavedPayloads);
+    localStorage.setItem('adminSavedPayloads', JSON.stringify(newSavedPayloads));
+    
+    toast({
+      title: "Payload Kaydedildi",
+      description: `"${newPayloadName}" başarıyla kaydedildi.`,
+    });
+    
+    setShowSavePayloadModal(false);
+    setNewPayloadName("");
+  };
+
+  const handleDeletePayload = (index: number) => {
+    const newSavedPayloads = savedPayloads.filter((_, i) => i !== index);
+    setSavedPayloads(newSavedPayloads);
+    localStorage.setItem('adminSavedPayloads', JSON.stringify(newSavedPayloads));
+    
+    toast({
+      title: "Payload Silindi",
+      description: "Kayıtlı payload başarıyla silindi.",
+    });
+  };
+
   const handleCreateGroup = () => {
     if (!socket || !groupName.trim() || selectedMembers.length === 0) return;
     
@@ -1256,6 +1299,40 @@ export default function AdminPanel() {
                   </div>
                 </div>
                 
+                {savedPayloads.length > 0 && (
+                  <div>
+                    <label className="block text-sm font-medium mb-2">Kayıtlı Payload'lar</label>
+                    <ScrollArea className="h-32">
+                      <div className="grid grid-cols-2 gap-2">
+                        {savedPayloads.map((payload, index) => (
+                          <div key={index} className="relative group">
+                            <Button
+                              variant="outline"
+                              className="p-3 h-auto text-left justify-start w-full"
+                              onClick={() => setPayloadCode(payload.code)}
+                              data-testid={`button-saved-payload-${index}`}
+                            >
+                              <div className="pr-6">
+                                <div className="font-medium text-sm">{payload.name}</div>
+                                <div className="text-xs text-muted-foreground truncate">{payload.code}</div>
+                              </div>
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="absolute right-1 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity"
+                              onClick={() => handleDeletePayload(index)}
+                              data-testid={`button-delete-payload-${index}`}
+                            >
+                              <Trash className="w-3 h-3 text-destructive" />
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
+                    </ScrollArea>
+                  </div>
+                )}
+                
                 <div>
                   <label className="block text-sm font-medium mb-2">Özel Payload</label>
                   <Textarea
@@ -1268,13 +1345,79 @@ export default function AdminPanel() {
                   />
                 </div>
                 
+                <div className="flex justify-between">
+                  <Button 
+                    variant="secondary" 
+                    onClick={() => setShowSavePayloadModal(true)} 
+                    disabled={!payloadCode.trim()}
+                    data-testid="button-save-payload"
+                  >
+                    <Save className="w-4 h-4 mr-2" />
+                    Kaydet
+                  </Button>
+                  <div className="flex space-x-3">
+                    <Button variant="outline" onClick={() => setShowPayloadModal(false)} data-testid="button-cancel-payload">
+                      İptal
+                    </Button>
+                    <Button onClick={handleSendPayload} disabled={!selectedUser} data-testid="button-confirm-send-payload">
+                      <Code className="w-4 h-4 mr-2" />
+                      Payload Gönder
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            </DialogContent>
+          </Dialog>
+          
+          {/* Save Payload Modal */}
+          <Dialog open={showSavePayloadModal} onOpenChange={setShowSavePayloadModal}>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Payload'ı Kaydet</DialogTitle>
+                <DialogDescription>
+                  Bu payload'ı daha sonra kullanmak üzere kaydedin.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4">
+                <div>
+                  <Label htmlFor="payload-name">Payload Adı</Label>
+                  <Input
+                    id="payload-name"
+                    placeholder="Örn: Kullanıcı Bilgilerini Al"
+                    value={newPayloadName}
+                    onChange={(e) => setNewPayloadName(e.target.value)}
+                    data-testid="input-payload-name"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="payload-preview">Kod Önizlemesi</Label>
+                  <Textarea
+                    id="payload-preview"
+                    className="font-mono text-xs"
+                    rows={4}
+                    value={payloadCode}
+                    readOnly
+                    disabled
+                  />
+                </div>
                 <div className="flex justify-end space-x-3">
-                  <Button variant="outline" onClick={() => setShowPayloadModal(false)} data-testid="button-cancel-payload">
+                  <Button 
+                    variant="outline" 
+                    onClick={() => {
+                      setShowSavePayloadModal(false);
+                      setNewPayloadName("");
+                    }}
+                    data-testid="button-cancel-save"
+                  >
                     İptal
                   </Button>
-                  <Button onClick={handleSendPayload} disabled={!selectedUser} data-testid="button-confirm-send-payload">
-                    <Code className="w-4 h-4 mr-2" />
-                    Payload Gönder
+                  <Button 
+                    onClick={handleSavePayload}
+                    disabled={!newPayloadName.trim() || !payloadCode.trim()}
+                    data-testid="button-confirm-save"
+                  >
+                    <Save className="w-4 h-4 mr-2" />
+                    Kaydet
                   </Button>
                 </div>
               </div>
