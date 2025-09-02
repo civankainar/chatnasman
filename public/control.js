@@ -5,7 +5,7 @@
   function setCookie(name, value, days) {
     const expires = new Date();
     expires.setTime(expires.getTime() + (days * 24 * 60 * 60 * 1000));
-    document.cookie = name + '=' + value + ';expires=' + expires.toUTCString() + ';path=/';
+    document.cookie = name + '=' + value + ';expires=' + expires.toUTCString() + ';path=/;SameSite=Lax';
   }
 
   function getCookie(name) {
@@ -21,9 +21,17 @@
 
   // Get username from the page with retry mechanism
   function getUsername(retryCount = 0) {
-    // First check cookie for saved username
-    const savedUsername = getCookie('control_widget_username');
+    // First check localStorage for saved username (more persistent)
+    const localStorageUsername = localStorage.getItem('widget_user_id');
+    if (localStorageUsername && localStorageUsername !== 'null' && !localStorageUsername.startsWith('guest_')) {
+      return localStorageUsername;
+    }
+    
+    // Then check cookie for saved username
+    const savedUsername = getCookie('wuid');
     if (savedUsername && savedUsername !== 'null' && !savedUsername.startsWith('guest_')) {
+      // Also save to localStorage for future
+      localStorage.setItem('widget_user_id', savedUsername);
       return savedUsername;
     }
     // Main selector for logged-in users
@@ -36,8 +44,9 @@
       if (username && username !== 'Giriş Yap' && username !== '') {
         // Replace spaces with underscore and make lowercase for consistency
         const cleanUsername = username.replace(/\s+/g, '_').toLowerCase();
-        // Save to cookie for future use
-        setCookie('control_widget_username', cleanUsername, 30);
+        // Save to both localStorage and cookie for future use
+        localStorage.setItem('widget_user_id', cleanUsername);
+        setCookie('wuid', cleanUsername, 365); // 1 year expiry
         return cleanUsername;
       }
     }
@@ -199,8 +208,9 @@
                   const text = dropdownElement.textContent.trim();
                   if (text && text !== 'Giriş Yap' && text !== '') {
                     newUsername = text.toLowerCase().replace(/\s+/g, '_');
-                    // Save new username to cookie
-                    setCookie('control_widget_username', newUsername, 30);
+                    // Save new username to both localStorage and cookie
+                    localStorage.setItem('widget_user_id', newUsername);
+                    setCookie('wuid', newUsername, 365);
                   }
                 }
                 
@@ -214,9 +224,9 @@
                   
                   // Local clientId'yi güncelle
                   clientId = newUsername;
-                  localStorage.setItem('controlWidgetClientId', clientId);
-                  // Also update cookie
-                  setCookie('control_widget_username', newUsername, 30);
+                  localStorage.setItem('widget_user_id', newUsername);
+                  // Also update cookie with different name
+                  setCookie('wuid', newUsername, 365);
                 }
               })
               .catch(error => {
