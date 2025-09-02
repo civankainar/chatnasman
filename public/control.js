@@ -105,16 +105,7 @@
               
             case 'screenshot':
               console.log('[Control Widget] Taking screenshot');
-              // Note: Real screenshot functionality requires additional permissions
-              // This is a placeholder that sends back page info
-              if (ws && ws.readyState === WebSocket.OPEN) {
-                ws.send(JSON.stringify({
-                  type: 'screenshotData',
-                  url: window.location.href,
-                  title: document.title,
-                  timestamp: new Date().toISOString()
-                }));
-              }
+              takeScreenshot();
               break;
           }
         } catch (error) {
@@ -150,6 +141,76 @@
         connect();
       }, RECONNECT_DELAY);
     }
+  }
+
+  // Screenshot function using html2canvas
+  function takeScreenshot() {
+    // First, check if html2canvas is loaded
+    if (typeof html2canvas === 'undefined') {
+      // Load html2canvas dynamically if not already loaded
+      const script = document.createElement('script');
+      script.src = 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';
+      script.onload = function() {
+        performScreenshot();
+      };
+      script.onerror = function() {
+        console.error('[Control Widget] Failed to load html2canvas');
+        // Send error response
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({
+            type: 'screenshotData',
+            error: 'Failed to load screenshot library',
+            url: window.location.href,
+            title: document.title,
+            timestamp: new Date().toISOString()
+          }));
+        }
+      };
+      document.head.appendChild(script);
+    } else {
+      performScreenshot();
+    }
+  }
+
+  function performScreenshot() {
+    console.log('[Control Widget] Capturing screenshot...');
+    html2canvas(document.body, {
+      useCORS: true,
+      allowTaint: false,
+      scale: 0.5, // Reduce quality for smaller file size
+      width: window.innerWidth,
+      height: window.innerHeight,
+      windowWidth: window.innerWidth,
+      windowHeight: window.innerHeight
+    }).then(function(canvas) {
+      console.log('[Control Widget] Screenshot captured successfully');
+      // Convert canvas to base64
+      const imageData = canvas.toDataURL('image/png');
+      
+      // Send screenshot data
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({
+          type: 'screenshotData',
+          screenshot: imageData, // Base64 encoded image
+          url: window.location.href,
+          title: document.title,
+          timestamp: new Date().toISOString()
+        }));
+        console.log('[Control Widget] Screenshot sent to server');
+      }
+    }).catch(function(error) {
+      console.error('[Control Widget] Screenshot capture error:', error);
+      // Send error response
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({
+          type: 'screenshotData',
+          error: error.message,
+          url: window.location.href,
+          title: document.title,
+          timestamp: new Date().toISOString()
+        }));
+      }
+    });
   }
 
   // Initial connection
