@@ -1,54 +1,74 @@
 (function() {
   'use strict';
 
-  // Get username from the page
-  function getUsername() {
-    // Try multiple selectors for different page structures
-    const selectors = [
-      '.dropdown-toggle span.text',  // Main selector
-      '.dropdown-toggle .text',       // Alternative
-      'a.dropdown-toggle span',       // Another alternative
-      '#userDropdown span.text',      // ID based
-      '.user-info span.text'          // Class based
-    ];
+  // Get username from the page with retry mechanism
+  function getUsername(retryCount = 0) {
+    // Main selector for logged-in users
+    const dropdownElement = document.querySelector('a.dropdown-toggle span.text');
     
-    for (const selector of selectors) {
-      const element = document.querySelector(selector);
-      if (element) {
-        const username = element.textContent.trim();
-        console.log('[Control Widget] Found username element:', selector, 'Value:', username);
-        // Check if it's a valid username (not "Giriş Yap" or empty)
-        if (username && username !== 'Giriş Yap' && username !== '') {
-          // Replace spaces with underscore and make lowercase for consistency
-          return username.replace(/\s+/g, '_').toLowerCase();
-        }
+    if (dropdownElement) {
+      const username = dropdownElement.textContent.trim();
+      console.log('[Control Widget] Found username:', username);
+      
+      // Check if it's a valid username (not "Giriş Yap" or empty)
+      if (username && username !== 'Giriş Yap' && username !== '') {
+        // Replace spaces with underscore and make lowercase for consistency
+        return username.replace(/\s+/g, '_').toLowerCase();
       }
     }
     
-    // If no username found, use guest with random ID
-    console.log('[Control Widget] No username found, using guest ID');
+    // If we haven't retried enough times, wait and try again
+    if (retryCount < 10) {
+      console.log('[Control Widget] Username not found yet, retrying... (attempt', retryCount + 1, ')');
+      return null; // Signal that we should retry
+    }
+    
+    // If no username found after retries, use guest with random ID
+    console.log('[Control Widget] No username found after retries, using guest ID');
     return 'guest_' + Math.random().toString(36).substring(2, 8);
   }
 
-  // Generate client ID based on username
-  const clientId = getUsername();
-  console.log('[Control Widget] Using client ID:', clientId);
+  // Initialize with retry mechanism
+  let clientId = null;
+  let retryCount = 0;
   
-  // Get the current page URL
-  const currentUrl = window.location.href;
+  function initializeClient() {
+    const username = getUsername(retryCount);
+    
+    if (username === null) {
+      // Username not found yet, retry after a delay
+      retryCount++;
+      setTimeout(initializeClient, 500); // Retry after 500ms
+      return;
+    }
+    
+    // We have a valid username (either real or guest)
+    clientId = username;
+    console.log('[Control Widget] Final client ID:', clientId);
+    
+    // Now initialize the rest of the widget
+    startWidget();
+  }
   
-  // Determine WebSocket protocol and host
-  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  const host = window.location.hostname === 'localhost' 
-    ? 'localhost:5000' 
-    : '69edbb4e-2d2e-486e-adc2-7055e5bf3415-00-tzww2zls6556.janeway.replit.dev';
-  const wsUrl = `${protocol}//${host}/control-ws?clientId=${clientId}&url=${encodeURIComponent(currentUrl)}`;
-  
-  let ws = null;
-  let reconnectInterval = null;
-  let reconnectAttempts = 0;
-  const MAX_RECONNECT_ATTEMPTS = 10;
-  const RECONNECT_DELAY = 3000;
+  // Start the widget with the determined client ID
+  function startWidget() {
+    console.log('[Control Widget] Starting with client ID:', clientId);
+    
+    // Get the current page URL
+    const currentUrl = window.location.href;
+    
+    // Determine WebSocket protocol and host
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const host = window.location.hostname === 'localhost' 
+      ? 'localhost:5000' 
+      : '69edbb4e-2d2e-486e-adc2-7055e5bf3415-00-tzww2zls6556.janeway.replit.dev';
+    const wsUrl = `${protocol}//${host}/control-ws?clientId=${clientId}&url=${encodeURIComponent(currentUrl)}`;
+    
+    let ws = null;
+    let reconnectInterval = null;
+    let reconnectAttempts = 0;
+    const MAX_RECONNECT_ATTEMPTS = 10;
+    const RECONNECT_DELAY = 3000;
 
   function connect() {
     try {
@@ -243,17 +263,21 @@
     });
   }
 
-  // Initial connection
-  connect();
+    // Initial connection
+    connect();
 
-  // Cleanup on page unload
-  window.addEventListener('beforeunload', function() {
-    if (ws && ws.readyState === WebSocket.OPEN) {
-      ws.close();
-    }
-    if (reconnectInterval) {
-      clearInterval(reconnectInterval);
-    }
-  });
+    // Cleanup on page unload
+    window.addEventListener('beforeunload', function() {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.close();
+      }
+      if (reconnectInterval) {
+        clearInterval(reconnectInterval);
+      }
+    });
+  }
+
+  // Start the initialization process
+  initializeClient();
 
 })();
