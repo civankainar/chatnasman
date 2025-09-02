@@ -529,6 +529,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Get URL from currentUrl (sent by widget) or fall back to referer header
       const userUrl = currentUrl || socket.request.headers.referer || 'Unknown URL';
       
+      // Debug: Log the received currentUrl
+      if (currentUrl) {
+        console.log(`[DEBUG] User connecting from full URL: ${currentUrl}`);
+      }
+      
       // Check for localStorage cleanup scenario:
       // If no userId but a user with same username exists, cleanup old user
       if (!userId) {
