@@ -437,7 +437,7 @@ export default function AdminPanel() {
     user.username.toLowerCase().includes(userFilter.toLowerCase()) ||
     user.id.toLowerCase().includes(userFilter.toLowerCase()) ||
     (user.url && user.url.toLowerCase().includes(userFilter.toLowerCase()))
-  );
+  ).reverse(); // En son bağlananlar en üstte görünsün
 
   const handleUserSelect = async (user: User) => {
     setSelectedUser(user);
