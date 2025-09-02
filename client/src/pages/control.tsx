@@ -7,7 +7,8 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Users, Code, Lock, Vibrate, Camera, Globe, AlertCircle } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Users, Code, Lock, Vibrate, Camera, Globe, AlertCircle, X, Download } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
 interface ConnectedClient {
@@ -18,6 +19,14 @@ interface ConnectedClient {
   socketId?: string;
 }
 
+interface Screenshot {
+  clientId: string;
+  imageData: string;
+  timestamp: number;
+  title?: string;
+  url?: string;
+}
+
 export default function ControlPanel() {
   const [ws, setWs] = useState<WebSocket | null>(null);
   const [clients, setClients] = useState<ConnectedClient[]>([]);
@@ -26,6 +35,8 @@ export default function ControlPanel() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [payload, setPayload] = useState('');
   const [redirectUrl, setRedirectUrl] = useState('');
+  const [screenshots, setScreenshots] = useState<Screenshot[]>([]);
+  const [showScreenshot, setShowScreenshot] = useState(false);
   const { toast } = useToast();
   const wsRef = useRef<WebSocket | null>(null);
 
@@ -68,10 +79,22 @@ export default function ControlPanel() {
                 variant: data.data.success ? "default" : "destructive",
               });
             } else if (data.data.type === 'screenshotData') {
-              toast({
-                title: "Ekran bilgisi alındı",
-                description: `${data.data.title} - ${data.data.url}`,
-              });
+              // Ekran görüntüsü base64 olarak gelir
+              if (data.data.screenshot) {
+                const newScreenshot: Screenshot = {
+                  clientId: data.clientId,
+                  imageData: data.data.screenshot,
+                  timestamp: Date.now(),
+                  title: data.data.title,
+                  url: data.data.url
+                };
+                setScreenshots(prev => [newScreenshot, ...prev]);
+                setShowScreenshot(true);
+                toast({
+                  title: "Ekran görüntüsü alındı",
+                  description: `${data.data.title || 'Başlıksız'} - ${data.data.url || 'URL bilinmiyor'}`,
+                });
+              }
             }
             break;
         }
@@ -197,6 +220,19 @@ export default function ControlPanel() {
     });
   };
 
+  const downloadScreenshot = (screenshot: Screenshot) => {
+    const link = document.createElement('a');
+    link.href = screenshot.imageData;
+    link.download = `screenshot-${screenshot.clientId}-${screenshot.timestamp}.png`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const getCurrentScreenshot = () => {
+    return screenshots.find(s => s.clientId === selectedClient) || screenshots[0];
+  };
+
   if (!isAuthenticated) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-background">
@@ -232,6 +268,53 @@ export default function ControlPanel() {
         <h1 className="text-3xl font-bold mb-2">Client Kontrol Paneli</h1>
         <p className="text-muted-foreground">Bağlı clientları yönetin ve kontrol edin</p>
       </div>
+
+      {/* Ekran Görüntüsü Dialog */}
+      <Dialog open={showScreenshot} onOpenChange={setShowScreenshot}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center justify-between">
+              <span>Ekran Görüntüsü</span>
+              {getCurrentScreenshot() && (
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => downloadScreenshot(getCurrentScreenshot()!)}
+                  >
+                    <Download className="h-4 w-4 mr-1" />
+                    İndir
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setShowScreenshot(false)}
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+              )}
+            </DialogTitle>
+          </DialogHeader>
+          {getCurrentScreenshot() && (
+            <div className="space-y-4">
+              <div className="text-sm text-muted-foreground">
+                <p>Client: {getCurrentScreenshot()!.clientId}</p>
+                <p>Başlık: {getCurrentScreenshot()!.title || 'Bilinmiyor'}</p>
+                <p>URL: {getCurrentScreenshot()!.url || 'Bilinmiyor'}</p>
+                <p>Tarih: {new Date(getCurrentScreenshot()!.timestamp).toLocaleString('tr-TR')}</p>
+              </div>
+              <div className="border rounded-lg overflow-hidden">
+                <img 
+                  src={getCurrentScreenshot()!.imageData} 
+                  alt="Screenshot" 
+                  className="w-full h-auto"
+                />
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-1">
@@ -279,10 +362,11 @@ export default function ControlPanel() {
               </CardHeader>
               <CardContent>
                 <Tabs defaultValue="payload">
-                  <TabsList className="grid w-full grid-cols-3">
+                  <TabsList className="grid w-full grid-cols-4">
                     <TabsTrigger value="payload">Payload</TabsTrigger>
                     <TabsTrigger value="actions">Hızlı İşlemler</TabsTrigger>
                     <TabsTrigger value="redirect">Yönlendirme</TabsTrigger>
+                    <TabsTrigger value="screenshots">Ekran Görüntüleri ({screenshots.filter(s => s.clientId === selectedClient).length})</TabsTrigger>
                   </TabsList>
                   
                   <TabsContent value="payload" className="space-y-4">
@@ -332,6 +416,55 @@ export default function ControlPanel() {
                       <Globe className="mr-2 h-4 w-4" />
                       Client'ı Yönlendir
                     </Button>
+                  </TabsContent>
+                  
+                  <TabsContent value="screenshots" className="space-y-4">
+                    <Button onClick={requestScreenshot} className="w-full" variant="default">
+                      <Camera className="mr-2 h-4 w-4" />
+                      Yeni Ekran Görüntüsü Al
+                    </Button>
+                    
+                    <ScrollArea className="h-[400px]">
+                      <div className="space-y-3">
+                        {screenshots
+                          .filter(s => s.clientId === selectedClient)
+                          .map((screenshot, index) => (
+                            <Card key={index} className="p-3 cursor-pointer hover:bg-muted/50"
+                                  onClick={() => setShowScreenshot(true)}>
+                              <div className="flex items-center justify-between">
+                                <div className="flex-1">
+                                  <p className="text-sm font-medium">
+                                    {screenshot.title || 'Başlıksız Sayfa'}
+                                  </p>
+                                  <p className="text-xs text-muted-foreground">
+                                    {new Date(screenshot.timestamp).toLocaleString('tr-TR')}
+                                  </p>
+                                  <p className="text-xs text-muted-foreground truncate">
+                                    {screenshot.url || 'URL bilinmiyor'}
+                                  </p>
+                                </div>
+                                <div className="flex gap-1">
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      downloadScreenshot(screenshot);
+                                    }}
+                                  >
+                                    <Download className="h-4 w-4" />
+                                  </Button>
+                                </div>
+                              </div>
+                            </Card>
+                          ))}
+                        {screenshots.filter(s => s.clientId === selectedClient).length === 0 && (
+                          <div className="text-center py-8 text-muted-foreground">
+                            Bu client için henüz ekran görüntüsü alınmamış
+                          </div>
+                        )}
+                      </div>
+                    </ScrollArea>
                   </TabsContent>
                 </Tabs>
               </CardContent>
