@@ -1107,13 +1107,16 @@ export default function AdminPanel() {
                       <div className="font-medium text-sm">{user.username}</div>
                       <div className="text-xs text-muted-foreground">ID: {user.id.slice(0, 8)}...</div>
                       {user.url && (
-                        <div className="text-xs text-muted-foreground truncate max-w-32" title={user.url}>
+                        <div className="text-xs text-muted-foreground truncate max-w-64" title={user.url}>
                           📍 {(() => {
                             try {
-                              return new URL(user.url).hostname;
+                              const url = new URL(user.url);
+                              // Show full path including pathname and search params
+                              const fullPath = url.pathname + url.search + url.hash;
+                              return url.hostname + (fullPath === '/' ? '' : fullPath);
                             } catch {
-                              // If URL is invalid, just show the raw URL or a cleaned version
-                              return user.url.includes('://') ? user.url.split('://')[1]?.split('/')[0] || user.url : user.url;
+                              // If URL is invalid, just show the raw URL
+                              return user.url;
                             }
                           })()}
                         </div>
