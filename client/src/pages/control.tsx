@@ -446,12 +446,23 @@ export default function ControlPanel() {
                   Bağlı Clientlar ({clients.length})
                 </div>
                 <Button
-                  size="sm"
-                  variant={autoUpdate ? "default" : "outline"}
+                  size="default"
+                  variant={autoUpdate ? "destructive" : "default"}
                   onClick={() => setAutoUpdate(!autoUpdate)}
                   title={autoUpdate ? "Otomatik güncelleme açık" : "Otomatik güncelleme kapalı"}
+                  className="gap-2"
                 >
-                  {autoUpdate ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+                  {autoUpdate ? (
+                    <>
+                      <Pause className="h-4 w-4" />
+                      <span className="hidden sm:inline">Durdur</span>
+                    </>
+                  ) : (
+                    <>
+                      <Play className="h-4 w-4" />
+                      <span className="hidden sm:inline">Başlat</span>
+                    </>
+                  )}
                 </Button>
               </CardTitle>
               <div className="mt-3 relative">
