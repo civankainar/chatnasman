@@ -7,12 +7,14 @@ import NotFound from "@/pages/not-found";
 import AdminPanel from "@/pages/admin";
 import AdminLogin from "@/pages/admin-login";
 import Extensions from "@/pages/extensions";
+import SecurityDashboard from "@/pages/SecurityDashboard";
 
 function Router() {
   return (
     <Switch>
       <Route path="/admin" component={AdminPanel} />
       <Route path="/extensions" component={Extensions} />
+      <Route path="/security" component={SecurityDashboard} />
       <Route path="/" component={AdminPanel} />
       <Route component={NotFound} />
     </Switch>
