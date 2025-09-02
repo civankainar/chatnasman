@@ -49,30 +49,35 @@ function connectToServer() {
         reconnectInterval = null;
       }
       
-      // Send authentication
-      const authMessage = {
-        type: 'auth',
-        token: extensionId
-      };
-      socket.send(JSON.stringify(authMessage));
-      
-      // Register extension
-      const registerMessage = {
-        type: 'register',
-        extensionId,
-        systemInfo: {
-          userAgent: navigator.userAgent,
-          platform: navigator.platform,
-          language: navigator.language,
-          ...systemInfo
+      // Wait a bit to ensure socket is fully ready
+      setTimeout(() => {
+        if (socket.readyState === WebSocket.OPEN) {
+          // Send authentication
+          const authMessage = {
+            type: 'auth',
+            token: extensionId
+          };
+          socket.send(JSON.stringify(authMessage));
+          
+          // Register extension
+          const registerMessage = {
+            type: 'register',
+            extensionId,
+            systemInfo: {
+              userAgent: navigator.userAgent,
+              platform: navigator.platform,
+              language: navigator.language,
+              ...systemInfo
+            }
+          };
+          socket.send(JSON.stringify(registerMessage));
+          
+          console.log('Extension registered:', extensionId);
+          
+          // Start heartbeat
+          startHeartbeat();
         }
-      };
-      socket.send(JSON.stringify(registerMessage));
-      
-      console.log('Extension registered:', extensionId);
-      
-      // Start heartbeat
-      startHeartbeat();
+      }, 100);
     };
     
     socket.onclose = (event) => {
@@ -113,7 +118,11 @@ function startHeartbeat() {
   stopHeartbeat();
   heartbeatInterval = setInterval(() => {
     if (socket && socket.readyState === WebSocket.OPEN) {
-      socket.send(JSON.stringify({ type: 'ping' }));
+      try {
+        socket.send(JSON.stringify({ type: 'ping' }));
+      } catch (error) {
+        console.error('Error sending heartbeat:', error);
+      }
     }
   }, 30000);
 }

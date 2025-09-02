@@ -828,19 +828,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log('[DEBUG] send_extension_command received:', data);
       const { targetExtensionId, command } = data;
       
-      // Find extension socket
-      const extensionSocket = Array.from(connectedExtensions.entries())
-        .find(([_, ext]) => ext.extensionId === targetExtensionId)?.[0];
-      
       console.log('[DEBUG] Looking for extension:', targetExtensionId);
       console.log('[DEBUG] Connected extensions:', Array.from(connectedExtensions.values()).map(e => e.extensionId));
+      
+      // First try WebSocket connections
+      const extensionWs = extensionSockets.get(targetExtensionId);
+      if (extensionWs && extensionWs.readyState === WebSocket.OPEN) {
+        console.log('[DEBUG] Sending command to WebSocket extension:', targetExtensionId, command.action);
+        extensionWs.send(JSON.stringify({
+          type: 'command',
+          data: command
+        }));
+        console.log(`[DEBUG] Command sent to WebSocket extension ${targetExtensionId}: ${command.action}`);
+        return;
+      }
+      
+      // Fallback to Socket.IO if not using WebSocket
+      const extensionSocket = Array.from(connectedExtensions.entries())
+        .find(([_, ext]) => ext.extensionId === targetExtensionId)?.[0];
       
       if (extensionSocket) {
         const targetSocket = io.sockets.sockets.get(extensionSocket);
         if (targetSocket) {
-          console.log('[DEBUG] Sending command to extension:', command);
+          console.log('[DEBUG] Sending command to Socket.IO extension:', command);
           targetSocket.emit('extension_command', command);
-          console.log(`[DEBUG] Command sent to extension ${targetExtensionId}: ${command.action}`);
+          console.log(`[DEBUG] Command sent to Socket.IO extension ${targetExtensionId}: ${command.action}`);
         } else {
           console.log('[DEBUG] Socket not found for extension:', extensionSocket);
         }
