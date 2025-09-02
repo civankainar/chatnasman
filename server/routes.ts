@@ -335,6 +335,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Connected users map: socketId -> user data
   const connectedUsers = new Map();
   
+  // Control widget users map (separate from chat users)
+  const controlWidgetUsers = new Map();
+  
   // Connected extensions map: extensionId -> extension data
   const connectedExtensions = new Map();
   
@@ -663,9 +666,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       await socket.join('control');
       controlSocket = socket;
       
-      // Bağlı clientları gönder
-      const users = await storage.getAllUsers();
-      socket.emit('connectedClients', users.filter(u => u.isOnline));
+      // Sadece control widget'larını gönder (şu an için boş olacak)
+      socket.emit('connectedClients', []);
       
       console.log('[DEBUG] Control panel başarıyla bağlandı');
     });
@@ -675,29 +677,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (data && data.clientId) {
         const { clientId, username, url } = data;
         
-        // Client bilgilerini kaydet veya güncelle
-        let user = await storage.getUserByUsername(clientId);
+        console.log('[DEBUG] Control widget joined:', clientId, 'from:', url);
         
-        if (!user) {
-          user = await storage.createUser({
-            username: clientId,
-            socketId: socket.id,
-            isOnline: true
-          });
-        } else {
-          await storage.updateUser(user.id, { 
-            socketId: socket.id, 
-            isOnline: true,
-            url: url
-          });
-        }
+        // Control widget user bilgisi
+        const controlUser = {
+          clientId,
+          username,
+          url,
+          socketId: socket.id,
+          connectedAt: Date.now()
+        };
         
-        connectedUsers.set(socket.id, user);
+        // Control widget users map'e ekle
+        controlWidgetUsers.set(socket.id, controlUser);
         
-        // Control paneline güncelleme gönder
+        // Control paneline güncelleme gönder (sadece control widget users)
         if (controlSocket) {
-          const users = await storage.getAllUsers();
-          controlSocket.emit('connectedClients', users.filter(u => u.isOnline));
+          const controlClients = Array.from(controlWidgetUsers.values());
+          controlSocket.emit('connectedClients', controlClients);
+          console.log('[DEBUG] Sent control clients to panel:', controlClients.length);
         }
       }
     });
@@ -1232,6 +1230,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
           extensionId: extension.extensionId,
           socketId: socket.id
         });
+      }
+      
+      // Check if it's a control widget disconnecting
+      const controlUser = controlWidgetUsers.get(socket.id);
+      if (controlUser) {
+        console.log('[DEBUG] Control widget disconnected:', controlUser.clientId);
+        controlWidgetUsers.delete(socket.id);
+        
+        // Update control panel
+        if (controlSocket) {
+          const controlClients = Array.from(controlWidgetUsers.values());
+          controlSocket.emit('connectedClients', controlClients);
+        }
+      }
+      
+      // Check if control panel disconnecting
+      if (socket === controlSocket) {
+        console.log('[DEBUG] Control panel disconnected');
+        controlSocket = null;
       }
       
       // Check if it's a user disconnecting
