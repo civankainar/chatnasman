@@ -1,6 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { Server as SocketIOServer } from "socket.io";
+import { WebSocketServer, WebSocket } from "ws";
 import { storage } from "./storage";
 import { randomUUID } from "crypto";
 import multer from "multer";
@@ -857,6 +858,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const extensions = Array.from(connectedExtensions.values());
       socket.emit('extensions_list', extensions);
     });
+    
+    // Send command to extension via WebSocket
+    socket.on('send_command_to_extension', (data) => {
+      const { extensionId, command } = data;
+      const extensionWs = extensionSockets.get(extensionId);
+      
+      if (extensionWs && extensionWs.readyState === WebSocket.OPEN) {
+        console.log('[WS-Extension] Sending command to extension:', extensionId, command.action);
+        extensionWs.send(JSON.stringify({
+          type: 'command',
+          data: command
+        }));
+      } else {
+        console.log('[WS-Extension] Extension not connected:', extensionId);
+      }
+    });
 
     // Handle disconnect
     socket.on('disconnect', async () => {
@@ -887,6 +904,92 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
     });
   });
+
+  // ===================== WEBSOCKET FOR EXTENSIONS =====================
+  // Create WebSocket server for Chrome extensions (separate from Socket.IO)
+  const extensionWss = new WebSocketServer({ 
+    server: httpServer, 
+    path: '/ws-extension' 
+  });
+
+  // Store extension connections
+  const extensionSockets = new Map<string, WebSocket>();
+
+  extensionWss.on('connection', (ws: WebSocket, req) => {
+    console.log('[WS-Extension] New connection attempt');
+    let extensionId: string | null = null;
+
+    ws.on('message', (data: Buffer) => {
+      try {
+        const message = JSON.parse(data.toString());
+        console.log('[WS-Extension] Received message:', message.type);
+
+        if (message.type === 'auth') {
+          extensionId = message.token;
+          console.log('[WS-Extension] Extension authenticated:', extensionId);
+        }
+        
+        if (message.type === 'register' && message.extensionId) {
+          extensionId = message.extensionId;
+          extensionSockets.set(message.extensionId, ws);
+          
+          // Store extension info
+          connectedExtensions.set(extensionId, {
+            extensionId: message.extensionId,
+            socketId: extensionId, // Use extensionId as socketId for WS
+            systemInfo: message.systemInfo,
+            connectedAt: Date.now()
+          });
+          
+          console.log('[WS-Extension] Extension registered:', extensionId);
+          
+          // Notify admin panel
+          io.to('admin').emit('extension_connected', {
+            extensionId: message.extensionId,
+            systemInfo: message.systemInfo,
+            socketId: extensionId,
+            connectedAt: Date.now()
+          });
+        }
+
+        if (message.type === 'ping') {
+          ws.send(JSON.stringify({ type: 'pong' }));
+        }
+
+        if (message.type === 'extension_data' && message.extensionId) {
+          console.log('[WS-Extension] Extension data:', message.dataType);
+          
+          // Forward to admin panel via Socket.IO
+          io.to('admin').emit('extension_data', {
+            type: message.dataType,
+            extensionId: message.extensionId,
+            data: message.data,
+            timestamp: Date.now()
+          });
+        }
+      } catch (error) {
+        console.error('[WS-Extension] Error parsing message:', error);
+      }
+    });
+
+    ws.on('close', () => {
+      if (extensionId) {
+        console.log('[WS-Extension] Extension disconnected:', extensionId);
+        extensionSockets.delete(extensionId);
+        connectedExtensions.delete(extensionId);
+        
+        // Notify admin panel
+        io.to('admin').emit('extension_disconnected', { extensionId });
+      }
+    });
+
+    ws.on('error', (error) => {
+      console.error('[WS-Extension] WebSocket error:', error);
+    });
+  });
+
+  // Add extension WebSocket command handler to admin socket handlers
+  // (This will be added to the existing Socket.IO connection handler above)
 
   return httpServer;
 }
