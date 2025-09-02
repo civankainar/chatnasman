@@ -549,6 +549,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         user = await storage.getUser(userId);
         if (user) {
           console.log(`Existing user found: ${user.username}, incoming username: ${username}`);
+          
+          // Remove old socket entry if exists
+          const oldSocketEntry = Array.from(connectedUsers.entries())
+            .find(([_, u]) => u.id === userId);
+          if (oldSocketEntry) {
+            console.log(`[DEBUG] Removing old socket entry for user ${userId}: ${oldSocketEntry[0]}`);
+            connectedUsers.delete(oldSocketEntry[0]);
+          }
+          
           // Check if username has changed and update it
           if (username && username !== user.username) {
             await storage.updateUser(userId, { 
@@ -740,14 +749,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
     socket.on('sendPayload', (data) => {
       const { userId, payload } = data;
       
+      console.log('[DEBUG] sendPayload received for userId:', userId);
+      console.log('[DEBUG] Current connectedUsers:', Array.from(connectedUsers.entries()).map(([socketId, user]) => ({
+        socketId,
+        userId: user.id,
+        username: user.username
+      })));
+      
       const userSocket = Array.from(connectedUsers.entries())
         .find(([_, user]) => user.id === userId)?.[0];
       
       if (userSocket) {
+        console.log('[DEBUG] Found user socket:', userSocket);
         const userSocketObj = io.sockets.sockets.get(userSocket);
         if (userSocketObj) {
+          console.log('[DEBUG] Emitting executePayload to user');
           userSocketObj.emit('executePayload', { payload });
+          console.log('[DEBUG] Payload sent successfully');
+        } else {
+          console.log('[DEBUG] Socket object not found for socketId:', userSocket);
         }
+      } else {
+        console.log('[DEBUG] User not found in connectedUsers map');
       }
     });
 
