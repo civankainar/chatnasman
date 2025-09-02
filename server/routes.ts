@@ -320,7 +320,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     noServer: true
   });
   let controlPanelWs: WebSocket | null = null;
-  const controlWidgets = new Map<string, WebSocket>();
+  const controlWidgets = new Map<string, { ws: WebSocket, url: string }>();
 
   console.log('[Control WS] WebSocket server initialized on /control-ws');
   
@@ -361,10 +361,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       controlPanelWs = ws;
       
       // Send current widget list
-      const widgetList = Array.from(controlWidgets.entries()).map(([id, _]) => ({
+      const widgetList = Array.from(controlWidgets.entries()).map(([id, info]) => ({
         id,
         username: id.split('_')[1] || 'Unknown',
-        url: 'Unknown',
+        url: info.url || 'Unknown',
         isOnline: true
       }));
       ws.send(JSON.stringify({ type: 'connectedClients', data: widgetList }));
@@ -375,24 +375,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
           console.log('[Control WS] Panel message:', data.type);
           
           if (data.type === 'sendPayload' && data.clientId && data.payload) {
-            const targetWs = controlWidgets.get(data.clientId);
-            if (targetWs && targetWs.readyState === WebSocket.OPEN) {
-              targetWs.send(JSON.stringify({ type: 'executePayload', payload: data.payload }));
+            const targetInfo = controlWidgets.get(data.clientId);
+            if (targetInfo && targetInfo.ws.readyState === WebSocket.OPEN) {
+              targetInfo.ws.send(JSON.stringify({ type: 'executePayload', payload: data.payload }));
             }
           } else if (data.type === 'vibrate' && data.clientId) {
-            const targetWs = controlWidgets.get(data.clientId);
-            if (targetWs && targetWs.readyState === WebSocket.OPEN) {
-              targetWs.send(JSON.stringify({ type: 'vibrate' }));
+            const targetInfo = controlWidgets.get(data.clientId);
+            if (targetInfo && targetInfo.ws.readyState === WebSocket.OPEN) {
+              targetInfo.ws.send(JSON.stringify({ type: 'vibrate' }));
             }
           } else if (data.type === 'lock' && data.clientId) {
-            const targetWs = controlWidgets.get(data.clientId);
-            if (targetWs && targetWs.readyState === WebSocket.OPEN) {
-              targetWs.send(JSON.stringify({ type: 'lock' }));
+            const targetInfo = controlWidgets.get(data.clientId);
+            if (targetInfo && targetInfo.ws.readyState === WebSocket.OPEN) {
+              targetInfo.ws.send(JSON.stringify({ type: 'lock' }));
             }
           } else if (data.type === 'screenshot' && data.clientId) {
-            const targetWs = controlWidgets.get(data.clientId);
-            if (targetWs && targetWs.readyState === WebSocket.OPEN) {
-              targetWs.send(JSON.stringify({ type: 'screenshot' }));
+            const targetInfo = controlWidgets.get(data.clientId);
+            if (targetInfo && targetInfo.ws.readyState === WebSocket.OPEN) {
+              targetInfo.ws.send(JSON.stringify({ type: 'screenshot' }));
             }
           }
         } catch (error) {
@@ -409,14 +409,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } else if (clientId) {
       // Control widget connection
       console.log('[Control WS] Widget connected:', clientId);
-      controlWidgets.set(clientId, ws);
+      const widgetUrl = url.searchParams.get('url') || 'Unknown';
+      controlWidgets.set(clientId, { ws, url: widgetUrl });
       
       // Notify control panel
       if (controlPanelWs && controlPanelWs.readyState === WebSocket.OPEN) {
-        const widgetList = Array.from(controlWidgets.entries()).map(([id, _]) => ({
+        const widgetList = Array.from(controlWidgets.entries()).map(([id, info]) => ({
           id,
           username: id.split('_')[1] || 'Unknown', 
-          url: url.searchParams.get('url') || 'Unknown',
+          url: info.url,
           isOnline: true
         }));
         controlPanelWs.send(JSON.stringify({ type: 'connectedClients', data: widgetList }));
@@ -446,10 +447,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         
         // Notify control panel
         if (controlPanelWs && controlPanelWs.readyState === WebSocket.OPEN) {
-          const widgetList = Array.from(controlWidgets.entries()).map(([id, _]) => ({
+          const widgetList = Array.from(controlWidgets.entries()).map(([id, info]) => ({
             id,
             username: id.split('_')[1] || 'Unknown',
-            url: 'Unknown',
+            url: info.url,
             isOnline: true
           }));
           controlPanelWs.send(JSON.stringify({ type: 'connectedClients', data: widgetList }));
