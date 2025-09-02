@@ -33,7 +33,11 @@ export default function ControlPanel() {
     if (!isAuthenticated) return;
 
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsUrl = `${protocol}//${window.location.host}/control-ws?panel=true`;
+    const host = window.location.hostname === 'localhost' 
+      ? 'localhost:5000' 
+      : window.location.host;
+    const wsUrl = `${protocol}//${host}/control-ws?panel=true`;
+    console.log('[Control Panel] Connecting to:', wsUrl);
     
     const websocket = new WebSocket(wsUrl);
     

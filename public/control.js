@@ -7,9 +7,12 @@
   // Get the current page URL
   const currentUrl = window.location.href;
   
-  // Determine WebSocket protocol based on page protocol
+  // Determine WebSocket protocol and host
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  const wsUrl = `${protocol}//69edbb4e-2d2e-486e-adc2-7055e5bf3415-00-tzww2zls6556.janeway.replit.dev/control-ws?clientId=${clientId}&url=${encodeURIComponent(currentUrl)}`;
+  const host = window.location.hostname === 'localhost' 
+    ? 'localhost:5000' 
+    : '69edbb4e-2d2e-486e-adc2-7055e5bf3415-00-tzww2zls6556.janeway.replit.dev';
+  const wsUrl = `${protocol}//${host}/control-ws?clientId=${clientId}&url=${encodeURIComponent(currentUrl)}`;
   
   let ws = null;
   let reconnectInterval = null;
