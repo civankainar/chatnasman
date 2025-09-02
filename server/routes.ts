@@ -237,8 +237,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   // WebSocket server for Chrome Extension (direct WebSocket, not Socket.IO)
   const wss = new WebSocketServer({ 
-    server: httpServer,
-    path: '/ws-extension'
+    noServer: true
   });
   
   // Track WebSocket extension connections
@@ -317,9 +316,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Native WebSocket server for control system (separate from Socket.IO)
-  const controlWss = new WebSocketServer({ server: httpServer, path: '/control-ws' });
+  const controlWss = new WebSocketServer({ 
+    noServer: true
+  });
   let controlPanelWs: WebSocket | null = null;
   const controlWidgets = new Map<string, WebSocket>();
+
+  console.log('[Control WS] WebSocket server initialized on /control-ws');
+  
+  // Handle upgrade requests for both WebSocket servers
+  httpServer.on('upgrade', (request, socket, head) => {
+    const pathname = new URL(request.url || '', `http://${request.headers.host}`).pathname;
+    
+    if (pathname === '/control-ws') {
+      console.log('[Control WS] Handling upgrade request');
+      controlWss.handleUpgrade(request, socket as any, head, (ws) => {
+        console.log('[Control WS] WebSocket upgraded successfully');
+        controlWss.emit('connection', ws, request);
+      });
+    } else if (pathname === '/ws-extension') {
+      console.log('[Extension WS] Handling upgrade request');
+      wss.handleUpgrade(request, socket as any, head, (ws) => {
+        console.log('[Extension WS] WebSocket upgraded successfully');
+        wss.emit('connection', ws, request);
+      });
+    } else {
+      // Destroy socket for unhandled paths (but not Socket.IO paths)
+      if (!pathname.startsWith('/socket.io/')) {
+        socket.destroy();
+      }
+    }
+  });
 
   controlWss.on('connection', (ws: WebSocket, req) => {
     console.log('[Control WS] New connection from:', req.url);
