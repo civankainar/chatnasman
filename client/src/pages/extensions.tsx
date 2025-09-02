@@ -34,7 +34,9 @@ import {
   Navigation,
   Code,
   MicOff,
-  Info
+  Info,
+  Edit2,
+  Check
 } from "lucide-react";
 
 interface ExtensionData {
@@ -73,7 +75,33 @@ export default function ExtensionsAdmin() {
   const [jsCode, setJsCode] = useState<string>("alert('Test mesajı');");
   const [navigateUrl, setNavigateUrl] = useState<string>("https://google.com");
   const [selectedTabId, setSelectedTabId] = useState<number | null>(null);
+  const [customNames, setCustomNames] = useState<Record<string, string>>({});
+  const [editingName, setEditingName] = useState<string | null>(null);
+  const [tempName, setTempName] = useState<string>("");
   const [isRecording, setIsRecording] = useState(false);
+
+  // Load custom names from localStorage on mount
+  useEffect(() => {
+    const savedNames = localStorage.getItem('extensionCustomNames');
+    if (savedNames) {
+      setCustomNames(JSON.parse(savedNames));
+    }
+  }, []);
+
+  // Save custom names to localStorage when changed
+  const saveCustomName = (extensionId: string, name: string) => {
+    const newNames = { ...customNames, [extensionId]: name };
+    setCustomNames(newNames);
+    localStorage.setItem('extensionCustomNames', JSON.stringify(newNames));
+    setEditingName(null);
+    setTempName('');
+  };
+
+  // Start editing a name
+  const startEditingName = (extensionId: string) => {
+    setEditingName(extensionId);
+    setTempName(customNames[extensionId] || '');
+  };
 
   useEffect(() => {
     // Connect to socket
@@ -247,33 +275,90 @@ export default function ExtensionsAdmin() {
                 {extensions.map(ext => (
                   <div
                     key={ext.extensionId}
-                    onClick={() => {
-                      setSelectedExtension(ext.extensionId);
-                      sendCommand('get_tabs'); // Auto-fetch tabs when selecting
-                    }}
-                    className={`p-3 rounded-lg border cursor-pointer transition-colors ${
+                    className={`p-3 rounded-lg border transition-colors ${
                       selectedExtension === ext.extensionId 
                         ? 'border-primary bg-primary/10' 
                         : 'border-border hover:bg-accent'
                     }`}
                   >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-center gap-2 flex-1">
                         <CheckCircle className="w-4 h-4 text-green-500" />
-                        <span className="font-mono text-xs">
-                          {ext.extensionId.substring(0, 8)}...
-                        </span>
+                        {editingName === ext.extensionId ? (
+                          <div className="flex items-center gap-1 flex-1" onClick={(e) => e.stopPropagation()}>
+                            <Input
+                              value={tempName}
+                              onChange={(e) => setTempName(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  saveCustomName(ext.extensionId, tempName);
+                                } else if (e.key === 'Escape') {
+                                  setEditingName(null);
+                                  setTempName('');
+                                }
+                              }}
+                              className="h-6 text-xs"
+                              placeholder="İsim girin"
+                              autoFocus
+                            />
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-6 w-6 p-0"
+                              onClick={() => saveCustomName(ext.extensionId, tempName)}
+                            >
+                              <Check className="w-3 h-3" />
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-6 w-6 p-0"
+                              onClick={() => {
+                                setEditingName(null);
+                                setTempName('');
+                              }}
+                            >
+                              <X className="w-3 h-3" />
+                            </Button>
+                          </div>
+                        ) : (
+                          <div 
+                            className="flex items-center gap-1 flex-1 cursor-pointer"
+                            onClick={() => {
+                              setSelectedExtension(ext.extensionId);
+                              sendCommand('get_tabs');
+                            }}
+                          >
+                            <span className="font-medium text-sm">
+                              {customNames[ext.extensionId] || `Client ${ext.extensionId.substring(0, 8)}...`}
+                            </span>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-5 w-5 p-0 ml-1"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                startEditingName(ext.extensionId);
+                              }}
+                            >
+                              <Edit2 className="w-3 h-3" />
+                            </Button>
+                          </div>
+                        )}
                       </div>
                       {ext.type === 'websocket' && (
                         <Badge variant="secondary" className="text-xs">WS</Badge>
                       )}
                     </div>
                     {ext.systemInfo && (
-                      <div className="mt-2 text-xs text-muted-foreground">
+                      <div className="text-xs text-muted-foreground">
                         {ext.systemInfo.platform || 'Unknown OS'}
                       </div>
                     )}
-                    <div className="mt-1 text-xs text-muted-foreground">
+                    <div className="text-xs text-muted-foreground">
+                      ID: {ext.extensionId.substring(0, 12)}...
+                    </div>
+                    <div className="text-xs text-muted-foreground">
                       {new Date(ext.connectedAt).toLocaleTimeString('tr-TR')}
                     </div>
                   </div>
@@ -290,7 +375,7 @@ export default function ExtensionsAdmin() {
               Uzantı Kontrolü
               {selectedExtension && (
                 <Badge variant="outline">
-                  ID: {selectedExtension.substring(0, 12)}...
+                  {customNames[selectedExtension] || `ID: ${selectedExtension.substring(0, 12)}...`}
                 </Badge>
               )}
             </CardTitle>
