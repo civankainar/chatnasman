@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Users, Code, Lock, Vibrate, Camera, Globe, AlertCircle, X, Download } from 'lucide-react';
+import { Users, Code, Lock, Vibrate, Camera, Globe, AlertCircle, X, Download, Search, Pause, Play, Pin } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
 interface ConnectedClient {
@@ -42,8 +42,12 @@ export default function ControlPanel() {
   const [showScreenshot, setShowScreenshot] = useState(false);
   const [savedPayloads, setSavedPayloads] = useState<{ name: string; code: string }[]>([]);
   const [clientColors, setClientColors] = useState<{ [key: string]: string }>({});
+  const [searchQuery, setSearchQuery] = useState('');
+  const [autoUpdate, setAutoUpdate] = useState(true);
+  const [pinnedClients, setPinnedClients] = useState<Set<string>>(new Set());
   const { toast } = useToast();
   const wsRef = useRef<WebSocket | null>(null);
+  const clientsRef = useRef<ConnectedClient[]>([]);
   
   // Örnek payload'lar
   const examplePayloads = [
@@ -104,9 +108,18 @@ export default function ControlPanel() {
         switch(data.type) {
           case 'connectedClients':
             console.log('[Control Panel] Clients:', data.data);
+            // Otomatik güncelleme kapalıysa güncelleme yapma
+            if (!autoUpdate) {
+              console.log('[Control Panel] Auto-update disabled, skipping update');
+              break;
+            }
             // Yeni bağlananları üste koy ve renk ata
             const updatedClients = data.data.map((client: ConnectedClient) => {
-              if (!client.joinedAt) {
+              // Önceki client bilgilerini koru
+              const existingClient = clientsRef.current.find(c => c.id === client.id);
+              if (existingClient?.joinedAt) {
+                client.joinedAt = existingClient.joinedAt;
+              } else {
                 client.joinedAt = Date.now();
               }
               // Renk ata
@@ -119,8 +132,11 @@ export default function ControlPanel() {
               return client;
             });
             // Yeniden eskiye sırala
-            updatedClients.sort((a: ConnectedClient, b: ConnectedClient) => (b.joinedAt || 0) - (a.joinedAt || 0));
+            updatedClients.sort((a: ConnectedClient, b: ConnectedClient) => {
+              return (b.joinedAt || 0) - (a.joinedAt || 0);
+            });
             setClients(updatedClients);
+            clientsRef.current = updatedClients;
             break;
             
           case 'widgetResponse':
@@ -424,15 +440,47 @@ export default function ControlPanel() {
         <div className="lg:col-span-1">
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Users className="h-5 w-5" />
-                Bağlı Clientlar ({clients.length})
+              <CardTitle className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Users className="h-5 w-5" />
+                  Bağlı Clientlar ({clients.length})
+                </div>
+                <Button
+                  size="sm"
+                  variant={autoUpdate ? "default" : "outline"}
+                  onClick={() => setAutoUpdate(!autoUpdate)}
+                  title={autoUpdate ? "Otomatik güncelleme açık" : "Otomatik güncelleme kapalı"}
+                >
+                  {autoUpdate ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+                </Button>
               </CardTitle>
+              <div className="mt-3 relative">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Client ara..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-9"
+                />
+              </div>
             </CardHeader>
             <CardContent>
               <ScrollArea className="h-[600px]">
                 <div className="space-y-2">
-                  {clients.map((client) => (
+                  {clients
+                    .filter(client => 
+                      client.username.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                      client.url.toLowerCase().includes(searchQuery.toLowerCase())
+                    )
+                    .sort((a, b) => {
+                      // Pinlenmiş olanları üstte göster
+                      const aPinned = pinnedClients.has(a.id);
+                      const bPinned = pinnedClients.has(b.id);
+                      if (aPinned && !bPinned) return -1;
+                      if (!aPinned && bPinned) return 1;
+                      return (b.joinedAt || 0) - (a.joinedAt || 0);
+                    })
+                    .map((client) => (
                     <div
                       key={client.id}
                       className={`p-3 rounded-lg border cursor-pointer transition-colors ${
@@ -444,20 +492,43 @@ export default function ControlPanel() {
                       style={{ borderLeft: `4px solid ${client.color || '#ccc'}` }}
                     >
                       <div className="flex items-center justify-between">
-                        <div className="font-medium">
-                          {client.username.startsWith('guest_') 
-                            ? 'Misafir' 
-                            : client.username.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}
+                        <div className="flex items-center gap-2">
+                          {pinnedClients.has(client.id) && (
+                            <Pin className="h-3 w-3 text-primary" />
+                          )}
+                          <div className="font-medium">
+                            {client.username.startsWith('guest_') 
+                              ? 'Misafir' 
+                              : client.username.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}
+                          </div>
                         </div>
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            changeClientColor(client.id);
-                          }}
-                          className="w-6 h-6 rounded-full border-2 border-gray-300 hover:scale-110 transition-transform"
-                          style={{ backgroundColor: client.color || '#ccc' }}
-                          title="Renk değiştir"
-                        />
+                        <div className="flex items-center gap-1">
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              const newPinned = new Set(pinnedClients);
+                              if (newPinned.has(client.id)) {
+                                newPinned.delete(client.id);
+                              } else {
+                                newPinned.add(client.id);
+                              }
+                              setPinnedClients(newPinned);
+                            }}
+                            className="p-1 hover:bg-muted rounded"
+                            title={pinnedClients.has(client.id) ? "Sabitlemeyi kaldır" : "Sabitle"}
+                          >
+                            <Pin className={`h-4 w-4 ${pinnedClients.has(client.id) ? 'text-primary' : 'text-muted-foreground'}`} />
+                          </button>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              changeClientColor(client.id);
+                            }}
+                            className="w-6 h-6 rounded-full border-2 border-gray-300 hover:scale-110 transition-transform"
+                            style={{ backgroundColor: client.color || '#ccc' }}
+                            title="Renk değiştir"
+                          />
+                        </div>
                       </div>
                       <div className="text-sm text-muted-foreground flex items-center gap-1 mt-1">
                         <Globe className="h-3 w-3" />
