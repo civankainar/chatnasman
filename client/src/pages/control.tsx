@@ -42,7 +42,14 @@ export default function ControlPanel() {
     });
 
     socketConnection.on('connectedClients', (clientList: ConnectedClient[]) => {
+      console.log('[DEBUG Control Panel] Received clients:', clientList);
       setClients(clientList.filter(c => c.isOnline).reverse());
+    });
+
+    // Chat.js kullanıcılarını yoksay
+    socketConnection.on('connectedUsers', (userList: any[]) => {
+      console.log('[DEBUG Control Panel] Ignoring chat users:', userList.length);
+      // Bunu yoksay, sadece connectedClients'i kullan
     });
 
     socketConnection.on('clientScreenshot', (data: { clientId: string, screenshot: string }) => {
