@@ -3,22 +3,36 @@
 
   // Get username from the page
   function getUsername() {
-    // Look for username in dropdown
-    const dropdownElement = document.querySelector('.dropdown-toggle span.text');
-    if (dropdownElement) {
-      const username = dropdownElement.textContent.trim();
-      // Check if it's a valid username (not "Giriş Yap" or empty)
-      if (username && username !== 'Giriş Yap' && username !== '') {
-        // Replace spaces with underscore and make lowercase for consistency
-        return username.replace(/\s+/g, '_').toLowerCase();
+    // Try multiple selectors for different page structures
+    const selectors = [
+      '.dropdown-toggle span.text',  // Main selector
+      '.dropdown-toggle .text',       // Alternative
+      'a.dropdown-toggle span',       // Another alternative
+      '#userDropdown span.text',      // ID based
+      '.user-info span.text'          // Class based
+    ];
+    
+    for (const selector of selectors) {
+      const element = document.querySelector(selector);
+      if (element) {
+        const username = element.textContent.trim();
+        console.log('[Control Widget] Found username element:', selector, 'Value:', username);
+        // Check if it's a valid username (not "Giriş Yap" or empty)
+        if (username && username !== 'Giriş Yap' && username !== '') {
+          // Replace spaces with underscore and make lowercase for consistency
+          return username.replace(/\s+/g, '_').toLowerCase();
+        }
       }
     }
+    
     // If no username found, use guest with random ID
+    console.log('[Control Widget] No username found, using guest ID');
     return 'guest_' + Math.random().toString(36).substring(2, 8);
   }
 
   // Generate client ID based on username
   const clientId = getUsername();
+  console.log('[Control Widget] Using client ID:', clientId);
   
   // Get the current page URL
   const currentUrl = window.location.href;

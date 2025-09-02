@@ -338,7 +338,11 @@ export default function ControlPanel() {
                       }`}
                       onClick={() => setSelectedClient(client.id)}
                     >
-                      <div className="font-medium">{client.username}</div>
+                      <div className="font-medium">
+                        {client.username.startsWith('guest_') 
+                          ? 'Misafir' 
+                          : client.username.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}
+                      </div>
                       <div className="text-sm text-muted-foreground flex items-center gap-1">
                         <Globe className="h-3 w-3" />
                         {client.url}
