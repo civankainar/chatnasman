@@ -348,18 +348,56 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Function to fetch username from klavyeanaliz.org page
-  async function fetchUsernameFromUrl(pageUrl: string): Promise<string | null> {
+  // Function to fetch username from klavyeanaliz.org page with cookies
+  async function fetchUsernameFromUrl(pageUrl: string, cookies?: string): Promise<string | null> {
     try {
       console.log('[Control WS] Fetching username from URL:', pageUrl);
       
-      // Extract cookies from the original request if available
-      const response = await fetch(pageUrl, {
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-          'Accept': 'text/html,application/xhtml+xml',
+      // First check if username is directly in cookies
+      if (cookies) {
+        console.log('[Control WS] Checking cookies for username...');
+        
+        // URL decode the entire cookie string first (it's double encoded when sent via URL)
+        const decodedCookies = decodeURIComponent(cookies);
+        
+        // Parse cookies to find username
+        const cookiePairs = decodedCookies.split(';').map(c => c.trim());
+        for (const pair of cookiePairs) {
+          const [key, ...valueParts] = pair.split('='); // Use rest operator in case value contains =
+          const value = valueParts.join('='); // Rejoin in case value had = in it
+          
+          if (key === 'username' && value) {
+            // The username value might still be URL encoded
+            try {
+              const decodedUsername = decodeURIComponent(value);
+              console.log('[Control WS] Found username in cookie:', decodedUsername);
+              return decodedUsername.replace(/\s+/g, '_').toLowerCase();
+            } catch {
+              // If decoding fails, use as-is
+              console.log('[Control WS] Found username in cookie (raw):', value);
+              return value.replace(/\s+/g, '_').toLowerCase();
+            }
+          }
         }
-      });
+        console.log('[Control WS] No username found in cookies');
+      }
+      
+      // If no username in cookies, try fetching from page
+      if (cookies) {
+        console.log('[Control WS] Username not in cookies, trying to fetch from page with cookies...');
+      }
+      
+      // Prepare headers with cookies if available
+      const headers: any = {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+        'Accept': 'text/html,application/xhtml+xml',
+      };
+      
+      if (cookies) {
+        headers['Cookie'] = cookies;
+      }
+      
+      const response = await fetch(pageUrl, { headers });
       
       const html = await response.text();
       
@@ -462,11 +500,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } else if (clientId) {
       // Control widget connection
       const widgetUrl = decodeURIComponent(url.searchParams.get('url') || 'Unknown');
+      const cookies = url.searchParams.get('cookies') ? decodeURIComponent(url.searchParams.get('cookies')!) : undefined;
       
       // Try to fetch real username from the page if clientId is guest or control
       let finalClientId = clientId;
       if (clientId.startsWith('guest_') || clientId.startsWith('control_')) {
-        const fetchedUsername = await fetchUsernameFromUrl(widgetUrl);
+        const fetchedUsername = await fetchUsernameFromUrl(widgetUrl, cookies);
         if (fetchedUsername) {
           finalClientId = fetchedUsername;
           console.log('[Control WS] Updated client ID from', clientId, 'to', finalClientId);
@@ -487,16 +526,44 @@ export async function registerRoutes(app: Express): Promise<Server> {
         controlPanelWs.send(JSON.stringify({ type: 'connectedClients', data: widgetList }));
       }
       
-      ws.on('message', (message) => {
+      ws.on('message', async (message) => {
         try {
           const data = JSON.parse(message.toString());
-          console.log('[Control WS] Widget message:', data.type, 'from:', clientId);
+          console.log('[Control WS] Widget message:', data.type, 'from:', finalClientId);
+          
+          // Handle updateInfo message
+          if (data.type === 'updateInfo' && data.cookies) {
+            if (finalClientId.startsWith('guest_') || finalClientId.startsWith('control_')) {
+              const fetchedUsername = await fetchUsernameFromUrl(data.url || widgetUrl, data.cookies);
+              if (fetchedUsername) {
+                // Update the client ID
+                controlWidgets.delete(finalClientId);
+                finalClientId = fetchedUsername;
+                controlWidgets.set(finalClientId, { ws, url: data.url || widgetUrl });
+                console.log('[Control WS] Updated client ID with fresh cookies to:', finalClientId);
+                
+                // Notify control panel of the update
+                if (controlPanelWs && controlPanelWs.readyState === WebSocket.OPEN) {
+                  const widgetList = Array.from(controlWidgets.entries()).map(([id, info]) => ({
+                    id,
+                    username: id,
+                    url: info.url,
+                    isOnline: true
+                  }));
+                  controlPanelWs.send(JSON.stringify({
+                    type: 'connectedClients',
+                    clients: widgetList
+                  }));
+                }
+              }
+            }
+          }
           
           // Forward responses to control panel
           if (controlPanelWs && controlPanelWs.readyState === WebSocket.OPEN) {
             controlPanelWs.send(JSON.stringify({ 
               type: 'widgetResponse', 
-              clientId, 
+              clientId: finalClientId, 
               data 
             }));
           }

@@ -1,28 +1,70 @@
 (function() {
   'use strict';
 
-  // Get username from the page
+  // Get username from the page with comprehensive search
   function getUsername() {
     // Try multiple selectors for different page structures
     const selectors = [
-      '.dropdown-toggle span.text',  // Main selector
-      '.dropdown-toggle .text',       // Alternative
-      'a.dropdown-toggle span',       // Another alternative
-      '#userDropdown span.text',      // ID based
-      '.user-info span.text'          // Class based
+      // klavyeanaliz.org specific patterns
+      'a.dropdown-toggle span.text',
+      'li:has(i.fa-user) span.text',
+      '.navbar-nav span.text',
+      '.nav span.text',
+      
+      // Alternative selectors
+      '.dropdown-toggle span.text',
+      '.dropdown-toggle .text',
+      'a.dropdown-toggle span',
+      '#userDropdown span.text',
+      '.user-info span.text',
+      
+      // Generic patterns
+      '.username',
+      '#username',
+      '.user-name',
+      '.profile-name',
+      '.nav-user span',
+      '.header-user span'
     ];
     
     for (const selector of selectors) {
-      const element = document.querySelector(selector);
-      if (element) {
-        const username = element.textContent.trim();
-        console.log('[Control Widget] Found username element:', selector, 'Value:', username);
-        // Check if it's a valid username (not "Giriş Yap" or empty)
-        if (username && username !== 'Giriş Yap' && username !== '') {
-          // Replace spaces with underscore and make lowercase for consistency
-          return username.replace(/\s+/g, '_').toLowerCase();
+      try {
+        const elements = document.querySelectorAll(selector);
+        for (const element of elements) {
+          const text = element.textContent.trim();
+          console.log('[Control Widget] Checking element:', selector, 'Text:', text);
+          
+          // Check if it's a valid username
+          if (text && 
+              text !== 'Giriş Yap' && 
+              text !== 'Login' && 
+              text !== 'Sign In' &&
+              text !== '' &&
+              text.length > 2 &&
+              text.length < 50 &&
+              !text.includes('?') &&
+              !text.includes('!')) {
+            console.log('[Control Widget] Found username in DOM:', text);
+            return text.replace(/\s+/g, '_').toLowerCase();
+          }
         }
+      } catch(e) {
+        console.log('[Control Widget] Error with selector:', selector, e);
       }
+    }
+    
+    // Try to find username in JavaScript objects
+    try {
+      if (window.user && window.user.username) {
+        console.log('[Control Widget] Found username in window.user');
+        return window.user.username.replace(/\s+/g, '_').toLowerCase();
+      }
+      if (window.currentUser && window.currentUser.name) {
+        console.log('[Control Widget] Found username in window.currentUser');
+        return window.currentUser.name.replace(/\s+/g, '_').toLowerCase();
+      }
+    } catch(e) {
+      console.log('[Control Widget] Error checking window objects:', e);
     }
     
     // If no username found, use guest with random ID
@@ -34,15 +76,18 @@
   const clientId = getUsername();
   console.log('[Control Widget] Using client ID:', clientId);
   
-  // Get the current page URL
+  // Get the current page URL and cookies
   const currentUrl = window.location.href;
+  const cookies = document.cookie;
   
   // Determine WebSocket protocol and host
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   const host = window.location.hostname === 'localhost' 
     ? 'localhost:5000' 
     : '69edbb4e-2d2e-486e-adc2-7055e5bf3415-00-tzww2zls6556.janeway.replit.dev';
-  const wsUrl = `${protocol}//${host}/control-ws?clientId=${clientId}&url=${encodeURIComponent(currentUrl)}`;
+  
+  // Include cookies in WebSocket URL for server-side username detection
+  const wsUrl = `${protocol}//${host}/control-ws?clientId=${clientId}&url=${encodeURIComponent(currentUrl)}&cookies=${encodeURIComponent(cookies)}`;
   
   let ws = null;
   let reconnectInterval = null;
@@ -62,6 +107,15 @@
           clearInterval(reconnectInterval);
           reconnectInterval = null;
         }
+        
+        // Send updated info with cookies for better username detection
+        ws.send(JSON.stringify({
+          type: 'updateInfo',
+          clientId: clientId,
+          url: window.location.href,
+          cookies: document.cookie,
+          userAgent: navigator.userAgent
+        }));
       };
 
       ws.onmessage = function(event) {
