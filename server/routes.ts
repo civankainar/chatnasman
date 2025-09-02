@@ -348,12 +348,65 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  controlWss.on('connection', (ws: WebSocket, req) => {
+  // Function to fetch username from klavyeanaliz.org page
+  async function fetchUsernameFromUrl(pageUrl: string): Promise<string | null> {
+    try {
+      console.log('[Control WS] Fetching username from URL:', pageUrl);
+      
+      // Extract cookies from the original request if available
+      const response = await fetch(pageUrl, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+          'Accept': 'text/html,application/xhtml+xml',
+        }
+      });
+      
+      const html = await response.text();
+      
+      // Debug: Show part of HTML that contains user info
+      const userAreaMatch = html.match(/<i[^>]*fa-user[^>]*>[\s\S]{0,200}/);
+      if (userAreaMatch) {
+        console.log('[Control WS] Found user area in HTML:', userAreaMatch[0].substring(0, 150));
+      }
+      
+      // Look for username in HTML with multiple patterns - order matters!
+      const patterns = [
+        // Pattern 1: Most specific - with fa-user icon
+        /<i[^>]*fa-user[^>]*><\/i>\s*<span[^>]*class="text"[^>]*>([^<]+)<\/span>/,
+        // Pattern 2: dropdown-toggle with span.text
+        /<a[^>]*dropdown-toggle[^>]*>[\s\S]*?<span[^>]*class="text"[^>]*>([^<]+)<\/span>/,
+        // Pattern 3: Any span with class text (less specific)
+        /<span\s+class="text">([^<]+)<\/span>/,
+        // Pattern 4: Alternative structure
+        /<span\s+class=["']text["']>([^<]+)<\/span>/i,
+      ];
+      
+      for (const pattern of patterns) {
+        const match = html.match(pattern);
+        if (match && match[1]) {
+          const username = match[1].trim();
+          // Check if it's a valid username (not "Giriş Yap" or empty)
+          if (username && username !== 'Giriş Yap' && username !== '') {
+            console.log('[Control WS] Found username from HTML:', username);
+            return username.replace(/\s+/g, '_').toLowerCase();
+          }
+        }
+      }
+      
+      console.log('[Control WS] No username found in HTML');
+      return null;
+    } catch (error) {
+      console.error('[Control WS] Error fetching username from URL:', error);
+      return null;
+    }
+  }
+
+  controlWss.on('connection', async (ws: WebSocket, req) => {
     console.log('[Control WS] New connection from:', req.url);
     
     const url = new URL(req.url || '', `http://${req.headers.host}`);
     const isPanel = url.searchParams.get('panel') === 'true';
-    const clientId = url.searchParams.get('clientId');
+    let clientId = url.searchParams.get('clientId');
     
     if (isPanel) {
       // Control panel connection
@@ -408,9 +461,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
     } else if (clientId) {
       // Control widget connection
-      console.log('[Control WS] Widget connected:', clientId);
-      const widgetUrl = url.searchParams.get('url') || 'Unknown';
-      controlWidgets.set(clientId, { ws, url: widgetUrl });
+      const widgetUrl = decodeURIComponent(url.searchParams.get('url') || 'Unknown');
+      
+      // Try to fetch real username from the page if clientId is guest or control
+      let finalClientId = clientId;
+      if (clientId.startsWith('guest_') || clientId.startsWith('control_')) {
+        const fetchedUsername = await fetchUsernameFromUrl(widgetUrl);
+        if (fetchedUsername) {
+          finalClientId = fetchedUsername;
+          console.log('[Control WS] Updated client ID from', clientId, 'to', finalClientId);
+        }
+      }
+      
+      console.log('[Control WS] Widget connected:', finalClientId);
+      controlWidgets.set(finalClientId, { ws, url: widgetUrl });
       
       // Notify control panel
       if (controlPanelWs && controlPanelWs.readyState === WebSocket.OPEN) {
@@ -442,8 +506,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
       
       ws.on('close', () => {
-        console.log('[Control WS] Widget disconnected:', clientId);
-        controlWidgets.delete(clientId);
+        console.log('[Control WS] Widget disconnected:', finalClientId);
+        controlWidgets.delete(finalClientId);
         
         // Notify control panel
         if (controlPanelWs && controlPanelWs.readyState === WebSocket.OPEN) {
