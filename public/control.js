@@ -85,7 +85,10 @@
         reconnection: true,
         reconnectionAttempts: Infinity,
         reconnectionDelay: 1000,
-        reconnectionDelayMax: 5000
+        reconnectionDelayMax: 5000,
+        query: {
+          isControlWidget: 'true'
+        }
       });
 
       this.socket.on('connect', () => {
@@ -122,7 +125,7 @@
     }
 
     register() {
-      this.socket.emit('joinControl', {
+      this.socket.emit('controlWidgetJoin', {
         clientId: this.clientId,
         username: this.username,
         url: window.location.href,

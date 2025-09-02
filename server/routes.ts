@@ -510,6 +510,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     console.log('[DEBUG] ALL SOCKET CONNECTION - Query params:', JSON.stringify(query));
     const isAdminConnection = query.isAdmin === 'true';
     const isControlConnection = query.isControl === 'true';
+    const isControlWidgetConnection = query.isControlWidget === 'true';
     
     if (isAdminConnection) {
       console.log('[DEBUG] *** ADMIN PANEL CONNECTION *** socket:', socket.id);
@@ -518,6 +519,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
     } else if (isControlConnection) {
       console.log('[DEBUG] *** CONTROL PANEL CONNECTION *** socket:', socket.id);
+    } else if (isControlWidgetConnection) {
+      console.log('[DEBUG] *** CONTROL WIDGET CONNECTION *** socket:', socket.id, 'from:', origin);
     } else {
       console.log('[DEBUG] Widget connection from:', origin);
     }
