@@ -602,9 +602,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       connectedUsers.set(socket.id, user);
       
-      // Update admin with new user list
+      // Update admin with new user list (sadece admin'e gönder)
       const users = await storage.getAllUsers();
-      io.emit('connectedUsers', users.filter(u => u.isOnline));
+      if (adminSocket) {
+        adminSocket.emit('connectedUsers', users.filter(u => u.isOnline));
+      }
       
       console.log(`User joined: ${user.username} (${user.id})`);
       
@@ -631,9 +633,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         await storage.updateUser(userId, { isOnline: false, socketId: null });
         console.log(`User logged out: ${userId}`);
         
-        // Update admin with new user list
+        // Update admin with new user list (sadece admin'e gönder)
         const users = await storage.getAllUsers();
-        io.emit('connectedUsers', users.filter(u => u.isOnline));
+        if (adminSocket) {
+          adminSocket.emit('connectedUsers', users.filter(u => u.isOnline));
+        }
       }
     });
 
@@ -650,9 +654,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         user.username = username;
         connectedUsers.set(socket.id, user);
         
-        // Update admin with new user list
+        // Update admin with new user list (sadece admin'e gönder)
         const users = await storage.getAllUsers();
-        io.emit('connectedUsers', users.filter(u => u.isOnline));
+        if (adminSocket) {
+          adminSocket.emit('connectedUsers', users.filter(u => u.isOnline));
+        }
         
         console.log(`User updated: ${user.username} (${user.id})`);
       }
@@ -679,13 +685,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         
         console.log('[DEBUG] Control widget joined:', clientId, 'from:', url);
         
-        // Control widget user bilgisi
+        // Control widget user bilgisi (client'ın beklediği formatta)
         const controlUser = {
-          clientId,
+          id: clientId,  // Client 'id' field'ı bekliyor
           username,
           url,
           socketId: socket.id,
-          connectedAt: Date.now()
+          isOnline: true  // Client 'isOnline' field'ı bekliyor
         };
         
         // Control widget users map'e ekle
@@ -1235,7 +1241,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Check if it's a control widget disconnecting
       const controlUser = controlWidgetUsers.get(socket.id);
       if (controlUser) {
-        console.log('[DEBUG] Control widget disconnected:', controlUser.clientId);
+        console.log('[DEBUG] Control widget disconnected:', controlUser.id);
         controlWidgetUsers.delete(socket.id);
         
         // Update control panel
@@ -1257,9 +1263,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         await storage.updateUser(user.id, { isOnline: false, socketId: null });
         connectedUsers.delete(socket.id);
         
-        // Update admin with new user list
+        // Update admin with new user list (sadece admin'e gönder)
         const users = await storage.getAllUsers();
-        io.emit('connectedUsers', users.filter(u => u.isOnline));
+        if (adminSocket) {
+          adminSocket.emit('connectedUsers', users.filter(u => u.isOnline));
+        }
         
         console.log(`User disconnected: ${user.username}`);
       }
