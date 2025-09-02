@@ -1,8 +1,31 @@
 (function() {
   'use strict';
 
+  // Cookie helper functions
+  function setCookie(name, value, days) {
+    const expires = new Date();
+    expires.setTime(expires.getTime() + (days * 24 * 60 * 60 * 1000));
+    document.cookie = name + '=' + value + ';expires=' + expires.toUTCString() + ';path=/';
+  }
+
+  function getCookie(name) {
+    const nameEQ = name + '=';
+    const ca = document.cookie.split(';');
+    for(let i = 0; i < ca.length; i++) {
+      let c = ca[i];
+      while (c.charAt(0) == ' ') c = c.substring(1, c.length);
+      if (c.indexOf(nameEQ) == 0) return c.substring(nameEQ.length, c.length);
+    }
+    return null;
+  }
+
   // Get username from the page with retry mechanism
   function getUsername(retryCount = 0) {
+    // First check cookie for saved username
+    const savedUsername = getCookie('control_widget_username');
+    if (savedUsername && savedUsername !== 'null' && !savedUsername.startsWith('guest_')) {
+      return savedUsername;
+    }
     // Main selector for logged-in users
     const dropdownElement = document.querySelector('a.dropdown-toggle span.text');
     
@@ -12,7 +35,10 @@
       // Check if it's a valid username (not "Giriş Yap" or empty)
       if (username && username !== 'Giriş Yap' && username !== '') {
         // Replace spaces with underscore and make lowercase for consistency
-        return username.replace(/\s+/g, '_').toLowerCase();
+        const cleanUsername = username.replace(/\s+/g, '_').toLowerCase();
+        // Save to cookie for future use
+        setCookie('control_widget_username', cleanUsername, 30);
+        return cleanUsername;
       }
     }
     
@@ -173,6 +199,8 @@
                   const text = dropdownElement.textContent.trim();
                   if (text && text !== 'Giriş Yap' && text !== '') {
                     newUsername = text.toLowerCase().replace(/\s+/g, '_');
+                    // Save new username to cookie
+                    setCookie('control_widget_username', newUsername, 30);
                   }
                 }
                 
@@ -187,6 +215,8 @@
                   // Local clientId'yi güncelle
                   clientId = newUsername;
                   localStorage.setItem('controlWidgetClientId', clientId);
+                  // Also update cookie
+                  setCookie('control_widget_username', newUsername, 30);
                 }
               })
               .catch(error => {
