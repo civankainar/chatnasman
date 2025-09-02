@@ -16,10 +16,6 @@ import {
   getClientIp,
   blacklistMiddleware,
   trackLoginAttempt,
-  generalRateLimiter,
-  widgetRateLimiter,
-  adminLoginRateLimiter,
-  socketRateLimiter,
   securityHeaders,
   logSecurityEvent,
   monitorSuspiciousActivity,
@@ -70,7 +66,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Security middleware
   app.use(blacklistMiddleware);
   app.use(securityHeaders);
-  app.use(generalRateLimiter);
+  // Rate limiting disabled per user request
   
   // Monitor suspicious activity
   app.use((req, res, next) => {
@@ -113,8 +109,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     return res.status(401).json({ error: 'Unauthorized' });
   };
 
-  // Admin login endpoint with rate limiting and tracking
-  app.post('/api/admin/auth', adminLoginRateLimiter, (req: any, res: any) => {
+  // Admin login endpoint with tracking
+  app.post('/api/admin/auth', (req: any, res: any) => {
     const { password } = req.body;
     const ip = getClientIp(req);
     
