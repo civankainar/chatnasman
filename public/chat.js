@@ -577,8 +577,9 @@
             console.log('Connected to chat server');
             username = getUsername();
             userId = getUserId();
-            console.log('Sending join event with:', { username, userId });
-            socket.emit('join', { username, userId });
+            const currentUrl = window.location.href; // Kullanıcının tam URL'si
+            console.log('Sending join event with:', { username, userId, currentUrl });
+            socket.emit('join', { username, userId, currentUrl });
             console.log('Waiting for initChat event to show chat widget');
             setInterval(checkUsernameChanges, 2000);
         });
@@ -595,9 +596,10 @@
         socket.on('assignUserId', (data) => {
             saveUserId(data.userId);
             userId = data.userId;
+            const currentUrl = window.location.href; // Kullanıcının tam URL'si
             console.log('User ID assigned:', data.userId);
-            console.log('Resending join event with updated userId:', { username, userId: data.userId });
-            socket.emit('join', { username, userId: data.userId });
+            console.log('Resending join event with updated userId:', { username, userId: data.userId, currentUrl });
+            socket.emit('join', { username, userId: data.userId, currentUrl });
         });
 
         socket.on('initChat', () => {

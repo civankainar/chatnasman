@@ -1111,11 +1111,16 @@ export default function AdminPanel() {
                           📍 {(() => {
                             try {
                               const url = new URL(user.url);
-                              // Show full path including pathname and search params
-                              const fullPath = url.pathname + url.search + url.hash;
-                              return url.hostname + (fullPath === '/' ? '' : fullPath);
+                              // Tam URL'yi göster (host + pathname + search + hash)
+                              const fullPath = url.pathname + (url.search || '') + (url.hash || '');
+                              // Eğer sadece "/" ise host'u göster, değilse tam path'i göster
+                              if (fullPath === '/' || fullPath === '') {
+                                return url.host;
+                              } else {
+                                return url.host + fullPath;
+                              }
                             } catch {
-                              // If URL is invalid, just show the raw URL
+                              // URL geçersizse ham URL'yi göster
                               return user.url;
                             }
                           })()}
