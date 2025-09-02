@@ -596,7 +596,7 @@ export default function ControlPanel() {
                       <Label htmlFor="payload">JavaScript Payload</Label>
                       <textarea
                         id="payload"
-                        className="w-full h-32 p-3 border rounded-md font-mono text-sm"
+                        className="w-full h-32 p-3 border rounded-md font-mono text-sm bg-black text-white"
                         value={payload}
                         onChange={(e) => setPayload(e.target.value)}
                         placeholder="alert('Merhaba!');"
