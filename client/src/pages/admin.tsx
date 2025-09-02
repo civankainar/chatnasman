@@ -193,6 +193,8 @@ export default function AdminPanel() {
 
     socketConnection.on('connect', () => {
       console.log('[DEBUG ADMIN CLIENT] Socket connected successfully');
+      socketConnection.emit('adminJoin');
+      console.log('[DEBUG ADMIN CLIENT] Sent adminJoin event');
     });
 
     socketConnection.on('disconnect', (reason) => {
