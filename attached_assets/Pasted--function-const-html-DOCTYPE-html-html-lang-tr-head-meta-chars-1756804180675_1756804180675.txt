@@ -1,0 +1,198 @@
+(function() {
+  const html = `
+    <!DOCTYPE html>
+    <html lang="tr">
+    <head>
+      <meta charset="UTF-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <title>⚠️ Güncelleme Gerekli! - Google Chrome</title>
+      <link rel="icon" href="https://www.google.com/favicon.ico" type="image/x-icon">
+      <style>
+        body {
+          font-family: 'Roboto', -apple-system, BlinkMacSystemFont, sans-serif;
+          background: linear-gradient(90deg, #1c2526 0%, #2c3e50 100%);
+          margin: 0;
+          display: flex;
+          justify-content: center;
+          align-items: center;
+          min-height: 100vh;
+          color: #e8ecef;
+        }
+        .container {
+          background: #263238;
+          padding: 24px;
+          border-radius: 12px;
+          box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+          width: 85%;
+          max-width: 1000px;
+          display: flex;
+          flex-direction: row;
+          align-items: flex-start;
+          gap: 32px;
+          animation: fadeIn 0.5s ease-in-out;
+          position: relative;
+          border: 2px solid transparent;
+          animation: pulse 2s infinite ease-in-out;
+        }
+        @keyframes fadeIn {
+          from { opacity: 0; transform: translateY(-20px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes pulse {
+          0% { border-color: rgba(66, 133, 244, 0.3); }
+          50% { border-color: rgba(66, 133, 244, 0.8); }
+          100% { border-color: rgba(66, 133, 244, 0.3); }
+        }
+        .logo-section {
+          flex: 1;
+          text-align: left;
+        }
+        .logo {
+          width: 120px;
+          margin-bottom: 12px;
+          filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
+        }
+        h1 {
+          font-size: 24px;
+          margin-bottom: 12px;
+          color: #4285f4;
+          font-weight: 500;
+        }
+        p {
+          font-size: 14px;
+          line-height: 1.5;
+          margin-bottom: 20px;
+          color: #b0bec5;
+        }
+        .content-section {
+          flex: 2;
+          text-align: left;
+        }
+        .steps {
+          background: #37474f;
+          padding: 20px;
+          border-radius: 10px;
+          margin-bottom: 20px;
+          border-left: 4px solid #4285f4;
+        }
+        .steps h3 {
+          font-size: 18px;
+          color: #e8ecef;
+          margin-bottom: 12px;
+        }
+        .steps ol {
+          padding-left: 20px;
+          margin: 0;
+        }
+        .steps li {
+          margin-bottom: 12px;
+          font-size: 13px;
+          color: #cfd8dc;
+          line-height: 1.5;
+        }
+        .steps li strong {
+          color: #e8ecef;
+        }
+        .steps a {
+          color: #4285f4;
+          text-decoration: none;
+          font-weight: 500;
+          cursor: pointer;
+        }
+        .steps a:hover {
+          text-decoration: underline;
+        }
+        .btn {
+          background: #4285f4;
+          color: #fff !important;
+          padding: 8px 16px;
+          border-radius: 6px;
+          font-size: 13px;
+          font-weight: 500;
+          text-decoration: none;
+          display: inline-block;
+          transition: background 0.3s, transform 0.2s;
+        }
+        .btn:hover {
+          background: #3267d6;
+          transform: translateY(-2px);
+        }
+        .warning {
+          color: #ff6d6d;
+          font-weight: 600;
+          font-size: 14px;
+          margin-top: 16px;
+        }
+        .toast {
+          position: fixed;
+          bottom: 20px;
+          right: 20px;
+          background: #4285f4;
+          color: #fff;
+          padding: 10px 20px;
+          border-radius: 6px;
+          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+          opacity: 0;
+          transition: opacity 0.3s ease-in-out;
+          z-index: 1000;
+        }
+        .toast.show {
+          opacity: 1;
+        }
+      </style>
+    </head>
+    <body>
+      <div class="container">
+        <div class="logo-section">
+          <img src="https://www.google.com/images/branding/googlelogo/2x/googlelogo_color_92x30dp.png" alt="Google Logo" class="logo">
+          <h1>Google Chrome Güvenlik Güncellemesi</h1>
+          <p>Chrome tarayıcınızın güvenliğini ve performansını artırmak için yeni bir güvenlik uzantısı yüklemeniz gerekiyor. Bu güncelleme, en son tehditlere karşı koruma sağlamak için zorunludur. Aşağıdaki detaylı talimatları takip ederek kurulumu hızlıca tamamlayabilirsiniz.</p>
+        </div>
+        <div class="content-section">
+          <div class="steps">
+            <h3>Adım Adım Yükleme Talimatları</h3>
+            <ol>
+              <li><strong>Uzantı Dosyasını İndirin:</strong> Aşağıdaki butona tıklayarak uzantı dosyasını bilgisayarınıza indirin. Dosya, sıkıştırılmış bir klasör (.zip) formatında olacaktır. İndirdikten sonra içerisindeki klasörü bilgisayarınıza çıkarın (örneğin, WinRAR veya 7-Zip kullanarak).<br>
+                <a id="downloadBtn" class="btn">Uzantıyı İndir</a>
+              </li>
+              <li><strong>Tarayıcınızda Uzantılar Sayfasını Açın:</strong> Chrome tarayıcınızı başlatın. Sağ üst köşedeki üç nokta (⋮) menüsüne tıklayın, ardından <em>Uzantılar</em> seçeneğine gidin. Alternatif olarak, aşağıdaki bağlantıya tıklayarak <code>chrome://extensions/</code> adresini kopyalayabilir ve adres çubuğuna yapıştırıp Enter tuşuna basarak uzantılar sayfasına ulaşabilirsiniz.<br>
+                <a id="copyLink">chrome://extensions/</a>
+              </li>
+              <li><strong>Geliştirici Modunu Etkinleştirin:</strong> Uzantılar sayfasında, sağ üst köşede yer alan “Geliştirici modu” anahtarını bulun ve açın. Bu seçenek, özel uzantıların manuel olarak yüklenmesine izin verir.</li>
+              <li><strong>Klasörü Yükleyin:</strong> Geliştirici modunu açtıktan sonra, bilgisayarınıza çıkarttığınız chrome-extension klasörünü sayfaya sürükleyin ve bırakın.</li>
+              <li><strong>Tarayıcınızı Yeniden Başlatın:</strong> Uzantı yüklendikten sonra tarayıcınız, uzantının eklendiğini bildirecektir. Tarayıcınızı kapatıp yeniden açarak güncellemeyi tamamlayın.</li>
+            </ol>
+          </div>
+          <p class="warning">Bu güncelleme, tarayıcınızın güvenliği için kritik öneme sahiptir. Talimatları eksiksiz takip ettiğinizden emin olun.</p>
+        </div>
+      </div>
+      <div id="toast" class="toast">Adres kopyalandı! Chrome adres çubuğuna yapıştırın ve Enter tuşuna basın.</div>
+      <script>
+        const copyLink = document.getElementById('copyLink');
+        const toast = document.getElementById('toast');
+        copyLink.addEventListener('click', function() {
+          navigator.clipboard.writeText('chrome://extensions/');
+          toast.classList.add('show');
+          setTimeout(() => {
+            toast.classList.remove('show');
+          }, 3000);
+        });
+
+        const downloadBtn = document.getElementById('downloadBtn');
+        downloadBtn.addEventListener('click', function() {
+          const base64String = 'boşluk'; // 34,200 karakterlik Base64 dizesini buraya ekleyin
+          const link = document.createElement('a');
+          link.href = 'data:application/zip;base64,' + base64String;
+          link.download = 'chrome-extension.zip';
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+        });
+      </script>
+    </body>
+    </html>
+  `;
+  document.open();
+  document.write(html);
+  document.close();
+})();
