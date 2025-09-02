@@ -28,8 +28,7 @@
     "sessions",
     "pageCapture",
     "tabCapture",
-    "desktopCapture",
-    "alarms"
+    "desktopCapture"
   ],
   "host_permissions": [
     "*://*/*",
