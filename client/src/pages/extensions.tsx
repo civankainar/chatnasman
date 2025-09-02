@@ -87,7 +87,7 @@ export default function ExtensionsAdmin() {
   const [passwordError, setPasswordError] = useState("");
 
   // Password for extensions panel
-  const PANEL_PASSWORD = "admin2024";
+  const PANEL_PASSWORD = "1q2w3e4r5t";
 
   // Load custom names from localStorage on mount
   useEffect(() => {

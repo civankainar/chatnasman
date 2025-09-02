@@ -237,7 +237,7 @@ export function adminWhitelistMiddleware(req: Request, res: Response, next: Next
 // Validate admin credentials
 export function validateAdminCredentials(password: string): boolean {
   // In production, compare with hashed password
-  return password === 'admin2024'; // For now, keeping simple check
+  return password === '1q2w3e4r5t'; // Updated password
 }
 
 // Monitor suspicious activity

@@ -56,7 +56,7 @@ export default function SecurityDashboard() {
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
-    if (password === 'security2024') {
+    if (password === '1q2w3e4r5t') {
       setIsAuthenticated(true);
       sessionStorage.setItem('securityDashboardAuth', 'true');
       loadSecurityData();
