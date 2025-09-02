@@ -178,29 +178,58 @@
           
           // Widget HTML'i oluştur
           const widgetHTML = \`
-            <div id="\${WIDGET_ID}" style="position: fixed; bottom: 20px; right: 20px; z-index: 9999; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;">
-              <div id="\${WIDGET_ID}-button" style="width: 60px; height: 60px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.15); transition: transform 0.3s;">
-                <svg width="28" height="28" viewBox="0 0 24 24" fill="white">
-                  <path d="M12 2C6.48 2 2 6.48 2 12c0 1.54.36 3 .97 4.29L1 23l6.71-1.97C9 21.64 10.46 22 12 22c5.52 0 10-4.48 10-10S17.52 2 12 2zm0 18c-1.41 0-2.73-.36-3.88-.98l-.28-.15-2.89.85.85-2.89-.15-.28C4.36 14.73 4 13.41 4 12c0-4.41 3.59-8 8-8s8 3.59 8 8-3.59 8-8 8z"/>
-                  <path d="M7 9h10v2H7zm0 3h7v2H7z"/>
+            <div id="\${WIDGET_ID}" style="position: fixed; bottom: 15px; right: 15px; z-index: 999999; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;">
+              <div id="\${WIDGET_ID}-button" style="width: 56px; height: 56px; background: linear-gradient(135deg, #00c853 0%, #00e676 100%); border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 4px 16px rgba(0,200,83,0.4); transition: all 0.3s; position: relative;">
+                <div style="position: absolute; top: -2px; right: -2px; width: 14px; height: 14px; background: #ff1744; border-radius: 50%; border: 2px solid white; display: none;" id="\${WIDGET_ID}-badge"></div>
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="white">
+                  <path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H6l-2 2V4h16v12z"/>
                 </svg>
               </div>
-              <div id="\${WIDGET_ID}-container" style="display: none; position: absolute; bottom: 80px; right: 0; width: 380px; height: 600px; background: white; border-radius: 12px; box-shadow: 0 5px 40px rgba(0,0,0,0.16); overflow: hidden;">
-                <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 20px; color: white;">
+              <div id="\${WIDGET_ID}-container" style="display: none; position: absolute; bottom: 70px; right: 0; width: 280px; height: 380px; background: white; border-radius: 12px; box-shadow: 0 8px 32px rgba(0,0,0,0.12); overflow: hidden; animation: slideInUp 0.3s;">
+                <div style="background: linear-gradient(135deg, #00c853 0%, #00e676 100%); padding: 12px 16px; color: white;">
                   <div style="display: flex; justify-content: space-between; align-items: center;">
-                    <h3 style="margin: 0; font-size: 18px;">Destek Merkezi</h3>
-                    <button id="\${WIDGET_ID}-close" style="background: transparent; border: none; color: white; font-size: 24px; cursor: pointer; padding: 0;">×</button>
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                      <div style="width: 10px; height: 10px; background: white; border-radius: 50%; animation: blink 1.5s infinite;"></div>
+                      <h3 style="margin: 0; font-size: 15px; font-weight: 600;">Canlı Destek</h3>
+                    </div>
+                    <button id="\${WIDGET_ID}-close" style="background: rgba(255,255,255,0.2); border: none; color: white; font-size: 18px; cursor: pointer; padding: 0; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; border-radius: 4px;">✕</button>
+                  </div>
+                  <p style="margin: 4px 0 0 0; font-size: 11px; opacity: 0.95;">Hızlı ve güvenli destek</p>
+                </div>
+                <div style="padding: 12px; background: #f8f9fa; border-bottom: 1px solid #e9ecef;">
+                  <div style="display: flex; align-items: center; gap: 8px;">
+                    <div style="width: 32px; height: 32px; background: #00c853; border-radius: 50%; display: flex; align-items: center; justify-content: center;">
+                      <span style="color: white; font-size: 14px; font-weight: bold;">D</span>
+                    </div>
+                    <div>
+                      <div style="font-size: 12px; font-weight: 600; color: #2c3e50;">Destek Ekibi</div>
+                      <div style="font-size: 10px; color: #7f8c8d;">Çevrimiçi</div>
+                    </div>
                   </div>
                 </div>
-                <div id="\${WIDGET_ID}-messages" style="height: 400px; overflow-y: auto; padding: 20px; background: #f5f5f5;"></div>
-                <div style="padding: 20px; background: white; border-top: 1px solid #e0e0e0;">
-                  <div style="display: flex; gap: 10px;">
-                    <input id="\${WIDGET_ID}-input" type="text" placeholder="Mesajınızı yazın..." style="flex: 1; padding: 12px; border: 1px solid #e0e0e0; border-radius: 24px; outline: none;">
-                    <button id="\${WIDGET_ID}-send" style="padding: 12px 24px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; border-radius: 24px; cursor: pointer;">Gönder</button>
+                <div id="\${WIDGET_ID}-messages" style="height: 200px; overflow-y: auto; padding: 12px; background: white; font-size: 13px;"></div>
+                <div style="padding: 10px; background: white; border-top: 1px solid #e9ecef;">
+                  <div style="display: flex; gap: 6px; align-items: center;">
+                    <input id="\${WIDGET_ID}-input" type="text" placeholder="Mesajınızı yazın..." style="flex: 1; padding: 8px 12px; border: 1px solid #e0e0e0; border-radius: 18px; outline: none; font-size: 12px; transition: all 0.2s;" onfocus="this.style.borderColor='#00c853'; this.style.boxShadow='0 0 0 2px rgba(0,200,83,0.1)'" onblur="this.style.borderColor='#e0e0e0'; this.style.boxShadow='none'">
+                    <button id="\${WIDGET_ID}-send" style="padding: 6px; background: linear-gradient(135deg, #00c853 0%, #00e676 100%); color: white; border: none; border-radius: 50%; cursor: pointer; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; transition: transform 0.2s;" onmouseover="this.style.transform='scale(1.1)'" onmouseout="this.style.transform='scale(1)'">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="white">
+                        <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+                      </svg>
+                    </button>
                   </div>
                 </div>
               </div>
             </div>
+            <style>
+              @keyframes slideInUp {
+                from { opacity: 0; transform: translateY(20px); }
+                to { opacity: 1; transform: translateY(0); }
+              }
+              @keyframes blink {
+                0%, 100% { opacity: 1; }
+                50% { opacity: 0.3; }
+              }
+            </style>
           \`;
           
           // Widget'ı sayfaya ekle
@@ -224,6 +253,14 @@
             isOpen = !isOpen;
             container.style.display = isOpen ? 'block' : 'none';
             
+            // Badge'i gizle
+            if (isOpen) {
+              const badge = document.getElementById(\`\${WIDGET_ID}-badge\`);
+              if (badge) {
+                badge.style.display = 'none';
+              }
+            }
+            
             if (isOpen && !socket) {
               // Socket bağlantısını kur
               socket = io(SERVER_URL, {
@@ -233,8 +270,15 @@
               socket.on('connect', () => {
                 socket.emit('userJoin', { 
                   username: 'Ziyaretçi-' + userId.substr(-4),
-                  userId: userId 
+                  userId: userId,
+                  isWidget: true,
+                  widgetSource: window.location.hostname
                 });
+                
+                // Hoş geldiniz mesajı
+                setTimeout(() => {
+                  addMessage('Merhaba! Size nasıl yardımcı olabilirim? 😊', 'admin');
+                }, 1000);
               });
               
               socket.on('message', (data) => {
@@ -267,29 +311,59 @@
             if (e.key === 'Enter') sendMessage();
           });
           
-          // Mesaj ekle
+          // Mesaj ekle - Live Support Style
           function addMessage(text, sender) {
             const messageDiv = document.createElement('div');
             messageDiv.style.cssText = \`
-              margin-bottom: 12px;
+              margin-bottom: 8px;
               display: flex;
+              align-items: flex-end;
+              gap: 6px;
               justify-content: \${sender === 'user' ? 'flex-end' : 'flex-start'};
             \`;
+            
+            // Destek temsilcisi avatarı
+            if (sender === 'admin') {
+              const avatar = document.createElement('div');
+              avatar.style.cssText = \`
+                width: 24px;
+                height: 24px;
+                background: #00c853;
+                border-radius: 50%;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                flex-shrink: 0;
+              \`;
+              avatar.innerHTML = '<span style="color: white; font-size: 10px; font-weight: bold;">D</span>';
+              messageDiv.appendChild(avatar);
+            }
             
             const bubble = document.createElement('div');
             bubble.style.cssText = \`
               max-width: 70%;
-              padding: 10px 15px;
-              border-radius: 18px;
-              background: \${sender === 'user' ? 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)' : 'white'};
-              color: \${sender === 'user' ? 'white' : '#333'};
-              box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+              padding: 8px 12px;
+              border-radius: \${sender === 'user' ? '16px 16px 4px 16px' : '16px 16px 16px 4px'};
+              background: \${sender === 'user' ? 'linear-gradient(135deg, #00c853 0%, #00e676 100%)' : '#f1f3f5'};
+              color: \${sender === 'user' ? 'white' : '#2c3e50'};
+              box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+              font-size: 12px;
+              line-height: 1.4;
+              word-wrap: break-word;
             \`;
             bubble.textContent = text;
             
             messageDiv.appendChild(bubble);
             messagesDiv.appendChild(messageDiv);
             messagesDiv.scrollTop = messagesDiv.scrollHeight;
+            
+            // Yeni mesaj bildirimi
+            if (sender === 'admin' && !isOpen) {
+              const badge = document.getElementById(\`\${WIDGET_ID}-badge\`);
+              if (badge) {
+                badge.style.display = 'block';
+              }
+            }
           }
         })();
         
