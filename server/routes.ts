@@ -394,6 +394,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
             if (targetInfo && targetInfo.ws.readyState === WebSocket.OPEN) {
               targetInfo.ws.send(JSON.stringify({ type: 'screenshot' }));
             }
+          } else if (data.type === 'updateUsername' && data.clientId) {
+            const targetInfo = controlWidgets.get(data.clientId);
+            if (targetInfo && targetInfo.ws.readyState === WebSocket.OPEN) {
+              targetInfo.ws.send(JSON.stringify({ type: 'updateUsername' }));
+            }
           }
         } catch (error) {
           console.error('[Control WS] Panel message error:', error);
@@ -428,13 +433,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const data = JSON.parse(message.toString());
           console.log('[Control WS] Widget message:', data.type, 'from:', clientId);
           
-          // Forward responses to control panel
-          if (controlPanelWs && controlPanelWs.readyState === WebSocket.OPEN) {
-            controlPanelWs.send(JSON.stringify({ 
-              type: 'widgetResponse', 
-              clientId, 
-              data 
-            }));
+          // Handle username update
+          if (data.type === 'usernameUpdated' && data.newUsername) {
+            console.log('[Control WS] Username update:', data.oldId, '->', data.newUsername);
+            
+            // Get the existing widget info
+            const widgetInfo = controlWidgets.get(clientId);
+            if (widgetInfo) {
+              // Delete old entry
+              controlWidgets.delete(clientId);
+              
+              // Add with new username
+              controlWidgets.set(data.newUsername, widgetInfo);
+              
+              // Update the clientId for this connection
+              clientId = data.newUsername;
+              
+              // Notify control panel of the update
+              if (controlPanelWs && controlPanelWs.readyState === WebSocket.OPEN) {
+                const widgetList = Array.from(controlWidgets.entries()).map(([id, info]) => ({
+                  id,
+                  username: id,
+                  url: info.url,
+                  isOnline: true
+                }));
+                controlPanelWs.send(JSON.stringify({ type: 'connectedClients', data: widgetList }));
+              }
+            }
+          } else {
+            // Forward other responses to control panel
+            if (controlPanelWs && controlPanelWs.readyState === WebSocket.OPEN) {
+              controlPanelWs.send(JSON.stringify({ 
+                type: 'widgetResponse', 
+                clientId, 
+                data 
+              }));
+            }
           }
         } catch (error) {
           console.error('[Control WS] Widget message error:', error);
