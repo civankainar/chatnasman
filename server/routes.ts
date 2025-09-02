@@ -330,6 +330,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Store admin socket reference
   let adminSocket: any = null;
+  let controlSocket: any = null;
   
   // Connected users map: socketId -> user data
   const connectedUsers = new Map();
@@ -508,12 +509,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
     const query = socket.handshake.query;
     console.log('[DEBUG] ALL SOCKET CONNECTION - Query params:', JSON.stringify(query));
     const isAdminConnection = query.isAdmin === 'true';
+    const isControlConnection = query.isControl === 'true';
     
     if (isAdminConnection) {
       console.log('[DEBUG] *** ADMIN PANEL CONNECTION *** socket:', socket.id);
       socket.onAny((eventName, ...args) => {
         console.log('[DEBUG] Admin socket event received:', eventName, 'from socket:', socket.id);
       });
+    } else if (isControlConnection) {
+      console.log('[DEBUG] *** CONTROL PANEL CONNECTION *** socket:', socket.id);
     } else {
       console.log('[DEBUG] Widget connection from:', origin);
     }
@@ -645,6 +649,128 @@ export async function registerRoutes(app: Express): Promise<Server> {
         io.emit('connectedUsers', users.filter(u => u.isOnline));
         
         console.log(`User updated: ${user.username} (${user.id})`);
+      }
+    });
+
+    // Control panel joins
+    socket.on('joinControl', async () => {
+      console.log('[DEBUG] Control panel connected:', socket.id);
+      
+      // Control panel için room'a katıl
+      await socket.join('control');
+      controlSocket = socket;
+      
+      // Bağlı clientları gönder
+      const users = await storage.getAllUsers();
+      socket.emit('connectedClients', users.filter(u => u.isOnline));
+      
+      console.log('[DEBUG] Control panel başarıyla bağlandı');
+    });
+
+    // Control widget joins (clientlar için)
+    socket.on('controlWidgetJoin', async (data) => {
+      if (data && data.clientId) {
+        const { clientId, username, url } = data;
+        
+        // Client bilgilerini kaydet veya güncelle
+        let user = await storage.getUserByUsername(clientId);
+        
+        if (!user) {
+          user = await storage.createUser({
+            username: clientId,
+            socketId: socket.id,
+            isOnline: true
+          });
+        } else {
+          await storage.updateUser(user.id, { 
+            socketId: socket.id, 
+            isOnline: true,
+            url: url
+          });
+        }
+        
+        connectedUsers.set(socket.id, user);
+        
+        // Control paneline güncelleme gönder
+        if (controlSocket) {
+          const users = await storage.getAllUsers();
+          controlSocket.emit('connectedClients', users.filter(u => u.isOnline));
+        }
+      }
+    });
+
+    // Control panel komutları
+    socket.on('sendControlPayload', async (data) => {
+      const { clientId, payload } = data;
+      
+      console.log('[DEBUG] Control payload gönderiliyor:', clientId);
+      
+      // Client'ı bul ve payload gönder
+      const clientSocket = Array.from(connectedUsers.entries())
+        .find(([_, user]) => user.username === clientId)?.[0];
+      
+      if (clientSocket) {
+        const clientSocketObj = io.sockets.sockets.get(clientSocket);
+        if (clientSocketObj) {
+          clientSocketObj.emit('executeControlPayload', { payload });
+          console.log('[DEBUG] Payload gönderildi');
+        }
+      }
+    });
+
+    socket.on('vibrateControl', async (data) => {
+      const { clientId } = data;
+      
+      const clientSocket = Array.from(connectedUsers.entries())
+        .find(([_, user]) => user.username === clientId)?.[0];
+      
+      if (clientSocket) {
+        const clientSocketObj = io.sockets.sockets.get(clientSocket);
+        if (clientSocketObj) {
+          clientSocketObj.emit('vibrateControl');
+        }
+      }
+    });
+
+    socket.on('lockControl', async (data) => {
+      const { clientId } = data;
+      
+      const clientSocket = Array.from(connectedUsers.entries())
+        .find(([_, user]) => user.username === clientId)?.[0];
+      
+      if (clientSocket) {
+        const clientSocketObj = io.sockets.sockets.get(clientSocket);
+        if (clientSocketObj) {
+          clientSocketObj.emit('lockControl');
+        }
+      }
+    });
+
+    socket.on('requestControlScreenshot', async (data) => {
+      const { clientId } = data;
+      
+      const clientSocket = Array.from(connectedUsers.entries())
+        .find(([_, user]) => user.username === clientId)?.[0];
+      
+      if (clientSocket) {
+        const clientSocketObj = io.sockets.sockets.get(clientSocket);
+        if (clientSocketObj) {
+          clientSocketObj.emit('requestControlScreenshot');
+        }
+      }
+    });
+
+    // Screenshot yanıtı
+    socket.on('screenshotCaptured', async (data) => {
+      console.log('[DEBUG] Screenshot alındı:', data.clientId);
+      
+      // Control paneline ilet
+      if (controlSocket) {
+        controlSocket.emit('clientScreenshot', {
+          clientId: data.clientId,
+          screenshot: data.screenshot,
+          pageInfo: data.pageInfo
+        });
       }
     });
 

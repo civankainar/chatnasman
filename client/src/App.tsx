@@ -8,6 +8,7 @@ import AdminPanel from "@/pages/admin";
 import AdminLogin from "@/pages/admin-login";
 import Extensions from "@/pages/extensions";
 import SecurityDashboard from "@/pages/SecurityDashboard";
+import ControlPanel from "@/pages/control";
 
 function Router() {
   return (
@@ -15,6 +16,7 @@ function Router() {
       <Route path="/admin" component={AdminPanel} />
       <Route path="/extensions" component={Extensions} />
       <Route path="/security" component={SecurityDashboard} />
+      <Route path="/control" component={ControlPanel} />
       <Route path="/" component={AdminPanel} />
       <Route component={NotFound} />
     </Switch>
