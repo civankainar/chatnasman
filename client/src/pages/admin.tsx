@@ -1110,10 +1110,14 @@ export default function AdminPanel() {
                         <div className="text-xs text-muted-foreground truncate max-w-32" title={user.url}>
                           📍 {(() => {
                             try {
-                              return new URL(user.url).hostname;
+                              const hostname = new URL(user.url).hostname;
+                              const endpoint = (user as any).endpoint || '/';
+                              return `${hostname}${endpoint}`;
                             } catch {
                               // If URL is invalid, just show the raw URL or a cleaned version
-                              return user.url.includes('://') ? user.url.split('://')[1]?.split('/')[0] || user.url : user.url;
+                              const baseUrl = user.url.includes('://') ? user.url.split('://')[1]?.split('/')[0] || user.url : user.url;
+                              const endpoint = (user as any).endpoint || '/';
+                              return `${baseUrl}${endpoint}`;
                             }
                           })()}
                         </div>

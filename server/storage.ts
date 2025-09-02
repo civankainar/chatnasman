@@ -58,7 +58,8 @@ export class MemStorage implements IStorage {
       createdAt: new Date(),
       isOnline: true,
       socketId: insertUser.socketId || null,
-      url: insertUser.url || null
+      url: insertUser.url || null,
+      endpoint: insertUser.endpoint || null
     };
     this.users.set(id, user);
     return user;

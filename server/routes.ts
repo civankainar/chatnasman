@@ -526,8 +526,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     socket.on('join', async (data) => {
       const { username, userId } = data;
       
-      // Get URL from referer header
-      const userUrl = socket.request.headers.referer || 'Unknown URL';
+      // Get full URL with path from referer header
+      const referer = socket.request.headers.referer || 'Unknown URL';
+      let userUrl = referer;
+      let endpoint = '/';
+      
+      // Parse URL to get endpoint/path
+      try {
+        if (referer && referer !== 'Unknown URL') {
+          const urlObj = new URL(referer);
+          endpoint = urlObj.pathname + urlObj.search; // Get path and query params
+          userUrl = `${urlObj.origin}${endpoint}`; // Full URL with path
+        }
+      } catch (err) {
+        console.log('Error parsing URL:', err);
+      }
+      
+      console.log(`[DEBUG] User URL info - Full: ${userUrl}, Endpoint: ${endpoint}`);
       
       // Check for localStorage cleanup scenario:
       // If no userId but a user with same username exists, cleanup old user
@@ -559,12 +574,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
               username: username,
               socketId: socket.id, 
               isOnline: true,
-              url: userUrl
+              url: userUrl,
+              endpoint: endpoint
             });
             user.username = username; // Update local copy
             console.log(`Username updated: ${user.username} (${user.id})`);
           } else {
-            await storage.updateUser(userId, { socketId: socket.id, isOnline: true, url: userUrl });
+            await storage.updateUser(userId, { socketId: socket.id, isOnline: true, url: userUrl, endpoint: endpoint });
             console.log(`User reconnected with same username: ${user.username}`);
           }
         }
@@ -578,8 +594,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           socketId: socket.id,
           isOnline: true
         });
-        // Update with URL separately since it's not in the schema yet
-        user = await storage.updateUser(user.id, { url: userUrl }) || user;
+        // Update with URL and endpoint separately since they're not in the schema yet
+        user = await storage.updateUser(user.id, { url: userUrl, endpoint: endpoint }) || user;
         
         // Send userId back to client
         socket.emit('assignUserId', { userId: user.id });
