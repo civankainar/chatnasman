@@ -45,9 +45,18 @@ export default function ControlPanel() {
   const [searchQuery, setSearchQuery] = useState('');
   const [autoUpdate, setAutoUpdate] = useState(true);
   const [pinnedClients, setPinnedClients] = useState<Set<string>>(new Set());
+  const [groupByUrl, setGroupByUrl] = useState(false);
+  const [filterGuestOnly, setFilterGuestOnly] = useState(false);
+  const [filterRegisteredOnly, setFilterRegisteredOnly] = useState(false);
   const { toast } = useToast();
   const wsRef = useRef<WebSocket | null>(null);
   const clientsRef = useRef<ConnectedClient[]>([]);
+  const autoUpdateRef = useRef(autoUpdate);
+  
+  // autoUpdate değişikliğini takip et
+  useEffect(() => {
+    autoUpdateRef.current = autoUpdate;
+  }, [autoUpdate]);
   
   // Örnek payload'lar
   const examplePayloads = [
@@ -108,11 +117,7 @@ export default function ControlPanel() {
         switch(data.type) {
           case 'connectedClients':
             console.log('[Control Panel] Clients:', data.data);
-            // Otomatik güncelleme kapalıysa güncelleme yapma
-            if (!autoUpdate) {
-              console.log('[Control Panel] Auto-update disabled, skipping update');
-              break;
-            }
+            
             // Yeni bağlananları üste koy ve renk ata
             const updatedClients = data.data.map((client: ConnectedClient) => {
               // Önceki client bilgilerini koru
@@ -135,6 +140,15 @@ export default function ControlPanel() {
             updatedClients.sort((a: ConnectedClient, b: ConnectedClient) => {
               return (b.joinedAt || 0) - (a.joinedAt || 0);
             });
+            
+            // Otomatik güncelleme kapalıysa güncelleme yapma
+            if (!autoUpdateRef.current) {
+              console.log('[Control Panel] Auto-update disabled, skipping UI update');
+              // Ref'i güncelle ama UI'yı değiştirme
+              clientsRef.current = updatedClients;
+              break;
+            }
+            
             setClients(updatedClients);
             clientsRef.current = updatedClients;
             break;
@@ -445,10 +459,37 @@ export default function ControlPanel() {
                   <Users className="h-5 w-5" />
                   Bağlı Clientlar ({clients.length})
                 </div>
-                <Button
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    variant={groupByUrl ? "default" : "outline"}
+                    onClick={() => setGroupByUrl(!groupByUrl)}
+                    title="URL'ye göre grupla"
+                  >
+                    <Globe className="h-4 w-4" />
+                  </Button>
+                  <Button
                   size="default"
                   variant={autoUpdate ? "destructive" : "default"}
-                  onClick={() => setAutoUpdate(!autoUpdate)}
+                  onClick={() => {
+                    const newAutoUpdate = !autoUpdate;
+                    setAutoUpdate(newAutoUpdate);
+                    autoUpdateRef.current = newAutoUpdate;
+                    
+                    if (newAutoUpdate) {
+                      // Yeniden başlatıldığında güncel listeyi göster
+                      setClients(clientsRef.current);
+                      toast({
+                        title: "Liste güncelleniyor",
+                        description: "Otomatik güncelleme başlatıldı",
+                      });
+                    } else {
+                      toast({
+                        title: "Liste donduruldu",
+                        description: "Otomatik güncelleme durduruldu",
+                      });
+                    }
+                  }}
                   title={autoUpdate ? "Otomatik güncelleme açık" : "Otomatik güncelleme kapalı"}
                   className="gap-2"
                 >
@@ -464,34 +505,155 @@ export default function ControlPanel() {
                     </>
                   )}
                 </Button>
+                </div>
               </CardTitle>
-              <div className="mt-3 relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  placeholder="Client ara..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-9"
-                />
+              <div className="mt-3 space-y-2">
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    placeholder="Client ara..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="pl-9"
+                  />
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    variant={filterGuestOnly ? "default" : "outline"}
+                    size="sm"
+                    className="flex-1 text-xs"
+                    onClick={() => {
+                      setFilterGuestOnly(!filterGuestOnly);
+                      setFilterRegisteredOnly(false);
+                    }}
+                  >
+                    Misafirler
+                  </Button>
+                  <Button
+                    variant={filterRegisteredOnly ? "default" : "outline"}
+                    size="sm"
+                    className="flex-1 text-xs"
+                    onClick={() => {
+                      setFilterRegisteredOnly(!filterRegisteredOnly);
+                      setFilterGuestOnly(false);
+                    }}
+                  >
+                    Kayıtlılar
+                  </Button>
+                </div>
               </div>
             </CardHeader>
             <CardContent>
               <ScrollArea className="h-[600px]">
                 <div className="space-y-2">
-                  {clients
-                    .filter(client => 
-                      client.username.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                      client.url.toLowerCase().includes(searchQuery.toLowerCase())
-                    )
-                    .sort((a, b) => {
-                      // Pinlenmiş olanları üstte göster
+                  {(() => {
+                    // Filtreleme
+                    let filteredClients = clients.filter(client => {
+                      const searchMatches = client.username.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                        client.url.toLowerCase().includes(searchQuery.toLowerCase());
+                      
+                      if (filterGuestOnly) {
+                        return searchMatches && client.username.startsWith('guest_');
+                      }
+                      if (filterRegisteredOnly) {
+                        return searchMatches && !client.username.startsWith('guest_');
+                      }
+                      return searchMatches;
+                    });
+
+                    // Sıralama
+                    filteredClients.sort((a, b) => {
                       const aPinned = pinnedClients.has(a.id);
                       const bPinned = pinnedClients.has(b.id);
                       if (aPinned && !bPinned) return -1;
                       if (!aPinned && bPinned) return 1;
                       return (b.joinedAt || 0) - (a.joinedAt || 0);
-                    })
-                    .map((client) => (
+                    });
+
+                    // Gruplama
+                    if (groupByUrl) {
+                      const grouped = filteredClients.reduce((acc, client) => {
+                        try {
+                          const url = new URL(client.url);
+                          const pathname = url.pathname.split('?')[0];
+                          if (!acc[pathname]) {
+                            acc[pathname] = [];
+                          }
+                          acc[pathname].push(client);
+                        } catch {
+                          if (!acc['unknown']) {
+                            acc['unknown'] = [];
+                          }
+                          acc['unknown'].push(client);
+                        }
+                        return acc;
+                      }, {} as Record<string, ConnectedClient[]>);
+
+                      return Object.entries(grouped)
+                        .sort(([, a], [, b]) => b.length - a.length)
+                        .map(([pathname, groupClients]) => (
+                          <div key={pathname} className="mb-4">
+                            <div className="text-sm font-medium text-muted-foreground mb-2 flex items-center justify-between">
+                              <span>{pathname === 'unknown' ? 'Bilinmeyen' : pathname} ({groupClients.length})</span>
+                            </div>
+                            <div className="space-y-2">
+                              {groupClients.map((client) => (
+                                <div
+                                  key={client.id}
+                                  className={`p-3 rounded-lg border cursor-pointer transition-colors ${
+                                    selectedClient === client.id
+                                      ? 'bg-primary/10 border-primary'
+                                      : 'hover:bg-muted'
+                                  }`}
+                                  onClick={() => setSelectedClient(client.id)}
+                                  style={{ borderLeft: `4px solid ${client.color || '#ccc'}` }}
+                                >
+                                  <div className="flex items-center justify-between">
+                                    <div className="flex items-center gap-2">
+                                      {pinnedClients.has(client.id) && (
+                                        <Pin className="h-3 w-3 text-primary" />
+                                      )}
+                                      <div className="font-medium">
+                                        {client.username.startsWith('guest_') 
+                                          ? 'Misafir' 
+                                          : client.username.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}
+                                      </div>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                      <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          const newPinned = new Set(pinnedClients);
+                                          if (newPinned.has(client.id)) {
+                                            newPinned.delete(client.id);
+                                          } else {
+                                            newPinned.add(client.id);
+                                          }
+                                          setPinnedClients(newPinned);
+                                        }}
+                                        className="h-7 w-7 p-0"
+                                      >
+                                        <Pin className={`h-3 w-3 ${pinnedClients.has(client.id) ? 'fill-primary' : ''}`} />
+                                      </Button>
+                                      <Badge variant={client.isOnline ? "default" : "secondary"}>
+                                        {client.isOnline ? 'Çevrimiçi' : 'Çevrimdışı'}
+                                      </Badge>
+                                    </div>
+                                  </div>
+                                  <div className="text-xs text-muted-foreground mt-1 truncate">
+                                    {client.url}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        ));
+                    }
+
+                    // Normal görünüm
+                    return filteredClients.map((client) => (
                     <div
                       key={client.id}
                       className={`p-3 rounded-lg border cursor-pointer transition-colors ${
@@ -556,7 +718,8 @@ export default function ControlPanel() {
                         )}
                       </div>
                     </div>
-                  ))}
+                  ));
+                  })()}
                 </div>
               </ScrollArea>
             </CardContent>

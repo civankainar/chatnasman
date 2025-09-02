@@ -353,7 +353,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     
     const url = new URL(req.url || '', `http://${req.headers.host}`);
     const isPanel = url.searchParams.get('panel') === 'true';
-    const clientId = url.searchParams.get('clientId');
+    let clientId = url.searchParams.get('clientId') || '';
     
     if (isPanel) {
       // Control panel connection
