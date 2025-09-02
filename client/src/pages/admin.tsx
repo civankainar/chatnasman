@@ -1104,14 +1104,7 @@ export default function AdminPanel() {
                       }`} />
                     </div>
                     <div>
-                      <div className="font-medium text-sm flex items-center gap-1">
-                        {user.username}
-                        {(user as any).isWidget && (
-                          <span className="text-xs bg-blue-500/20 text-blue-500 px-1.5 py-0.5 rounded" title="Widget kullanıcısı">
-                            🔌 Widget
-                          </span>
-                        )}
-                      </div>
+                      <div className="font-medium text-sm">{user.username}</div>
                       <div className="text-xs text-muted-foreground">ID: {user.id.slice(0, 8)}...</div>
                       {user.url && (
                         <div className="text-xs text-muted-foreground truncate max-w-32" title={user.url}>

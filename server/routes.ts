@@ -522,9 +522,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log('[DEBUG] Widget connection from:', origin);
     }
 
-    // User joins the chat (from website chat)
+    // User joins the chat
     socket.on('join', async (data) => {
-      const { username, userId, isWidget = false, widgetSource = null } = data;
+      const { username, userId } = data;
       
       // Get URL from referer header
       const userUrl = socket.request.headers.referer || 'Unknown URL';
@@ -561,20 +561,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
               isOnline: true,
               url: userUrl
             });
-            // Store widget info in connectedUsers map
-            if (isWidget) {
-              user.isWidget = true;
-              user.widgetSource = widgetSource;
-            }
             user.username = username; // Update local copy
             console.log(`Username updated: ${user.username} (${user.id})`);
           } else {
             await storage.updateUser(userId, { socketId: socket.id, isOnline: true, url: userUrl });
-            // Store widget info in connectedUsers map
-            if (isWidget) {
-              user.isWidget = true;
-              user.widgetSource = widgetSource;
-            }
             console.log(`User reconnected with same username: ${user.username}`);
           }
         }
@@ -588,11 +578,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
           socketId: socket.id,
           isOnline: true
         });
-        // Add widget info to user object
-        if (isWidget) {
-          user.isWidget = true;
-          user.widgetSource = widgetSource;
-        }
         // Update with URL separately since it's not in the schema yet
         user = await storage.updateUser(user.id, { url: userUrl }) || user;
         
@@ -602,19 +587,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       connectedUsers.set(socket.id, user);
       
-      // Update admin with new user list (include widget info if applicable)
+      // Update admin with new user list
       const users = await storage.getAllUsers();
-      const enhancedUsers = users.filter(u => u.isOnline).map(u => {
-        // Check if this user is a widget user from our connectedUsers map
-        const connectedUser = Array.from(connectedUsers.values()).find(cu => cu.id === u.id);
-        if (connectedUser && connectedUser.isWidget) {
-          return { ...u, isWidget: true, widgetSource: connectedUser.widgetSource };
-        }
-        return u;
-      });
-      io.emit('connectedUsers', enhancedUsers);
+      io.emit('connectedUsers', users.filter(u => u.isOnline));
       
-      console.log(`${isWidget ? '🔌 Widget user' : 'User'} joined: ${user.username} (${user.id})`);
+      console.log(`User joined: ${user.username} (${user.id})`);
       
       // Check user settings for autoload
       try {
@@ -630,63 +607,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         console.error('Error checking user settings:', error);
         // Autoload kapalı bırak
       }
-    });
-    
-    // User joins from widget (similar to join but from embedded widget)
-    socket.on('userJoin', async (data) => {
-      const { username, userId, isWidget = true, widgetSource = null } = data;
-      
-      // Get URL from referer header
-      const userUrl = socket.request.headers.referer || 'Unknown URL';
-      
-      let user;
-      if (userId) {
-        user = await storage.getUser(userId);
-        if (user) {
-          await storage.updateUser(userId, { 
-            socketId: socket.id, 
-            isOnline: true, 
-            url: userUrl
-          });
-          // Store widget info in user object
-          user.isWidget = true;
-          user.widgetSource = widgetSource || userUrl;
-        }
-      }
-      
-      if (!user) {
-        // Create new user for widget
-        const finalUsername = username || `Widget_${Math.floor(Math.random() * 9999)}`;
-        user = await storage.createUser({
-          username: finalUsername,
-          socketId: socket.id,
-          isOnline: true
-        });
-        // Add widget info to user object
-        user.isWidget = true;
-        user.widgetSource = widgetSource || userUrl;
-        // Update with URL
-        user = await storage.updateUser(user.id, { url: userUrl }) || user;
-        
-        // Send userId back to client
-        socket.emit('assignUserId', { userId: user.id });
-      }
-      
-      connectedUsers.set(socket.id, user);
-      
-      // Update admin with new user list (include widget info)
-      const users = await storage.getAllUsers();
-      const enhancedUsers = users.filter(u => u.isOnline).map(u => {
-        // Check if this user is a widget user from our connectedUsers map
-        const connectedUser = Array.from(connectedUsers.values()).find(cu => cu.id === u.id);
-        if (connectedUser && connectedUser.isWidget) {
-          return { ...u, isWidget: true, widgetSource: connectedUser.widgetSource };
-        }
-        return u;
-      });
-      io.emit('connectedUsers', enhancedUsers);
-      
-      console.log(`🔌 Widget user joined: ${user.username} from ${widgetSource || userUrl}`);
     });
 
     // Handle user logout (when switching accounts)
