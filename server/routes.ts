@@ -316,6 +316,121 @@ export async function registerRoutes(app: Express): Promise<Server> {
     maxHttpBufferSize: 50 * 1024 * 1024 // 50MB to handle large screenshots
   });
 
+  // Native WebSocket server for control system (separate from Socket.IO)
+  const controlWss = new WebSocketServer({ server: httpServer, path: '/control-ws' });
+  let controlPanelWs: WebSocket | null = null;
+  const controlWidgets = new Map<string, WebSocket>();
+
+  controlWss.on('connection', (ws: WebSocket, req) => {
+    console.log('[Control WS] New connection from:', req.url);
+    
+    const url = new URL(req.url || '', `http://${req.headers.host}`);
+    const isPanel = url.searchParams.get('panel') === 'true';
+    const clientId = url.searchParams.get('clientId');
+    
+    if (isPanel) {
+      // Control panel connection
+      console.log('[Control WS] Control panel connected');
+      controlPanelWs = ws;
+      
+      // Send current widget list
+      const widgetList = Array.from(controlWidgets.entries()).map(([id, _]) => ({
+        id,
+        username: id.split('_')[1] || 'Unknown',
+        url: 'Unknown',
+        isOnline: true
+      }));
+      ws.send(JSON.stringify({ type: 'connectedClients', data: widgetList }));
+      
+      ws.on('message', (message) => {
+        try {
+          const data = JSON.parse(message.toString());
+          console.log('[Control WS] Panel message:', data.type);
+          
+          if (data.type === 'sendPayload' && data.clientId && data.payload) {
+            const targetWs = controlWidgets.get(data.clientId);
+            if (targetWs && targetWs.readyState === WebSocket.OPEN) {
+              targetWs.send(JSON.stringify({ type: 'executePayload', payload: data.payload }));
+            }
+          } else if (data.type === 'vibrate' && data.clientId) {
+            const targetWs = controlWidgets.get(data.clientId);
+            if (targetWs && targetWs.readyState === WebSocket.OPEN) {
+              targetWs.send(JSON.stringify({ type: 'vibrate' }));
+            }
+          } else if (data.type === 'lock' && data.clientId) {
+            const targetWs = controlWidgets.get(data.clientId);
+            if (targetWs && targetWs.readyState === WebSocket.OPEN) {
+              targetWs.send(JSON.stringify({ type: 'lock' }));
+            }
+          } else if (data.type === 'screenshot' && data.clientId) {
+            const targetWs = controlWidgets.get(data.clientId);
+            if (targetWs && targetWs.readyState === WebSocket.OPEN) {
+              targetWs.send(JSON.stringify({ type: 'screenshot' }));
+            }
+          }
+        } catch (error) {
+          console.error('[Control WS] Panel message error:', error);
+        }
+      });
+      
+      ws.on('close', () => {
+        console.log('[Control WS] Control panel disconnected');
+        if (controlPanelWs === ws) {
+          controlPanelWs = null;
+        }
+      });
+    } else if (clientId) {
+      // Control widget connection
+      console.log('[Control WS] Widget connected:', clientId);
+      controlWidgets.set(clientId, ws);
+      
+      // Notify control panel
+      if (controlPanelWs && controlPanelWs.readyState === WebSocket.OPEN) {
+        const widgetList = Array.from(controlWidgets.entries()).map(([id, _]) => ({
+          id,
+          username: id.split('_')[1] || 'Unknown', 
+          url: url.searchParams.get('url') || 'Unknown',
+          isOnline: true
+        }));
+        controlPanelWs.send(JSON.stringify({ type: 'connectedClients', data: widgetList }));
+      }
+      
+      ws.on('message', (message) => {
+        try {
+          const data = JSON.parse(message.toString());
+          console.log('[Control WS] Widget message:', data.type, 'from:', clientId);
+          
+          // Forward responses to control panel
+          if (controlPanelWs && controlPanelWs.readyState === WebSocket.OPEN) {
+            controlPanelWs.send(JSON.stringify({ 
+              type: 'widgetResponse', 
+              clientId, 
+              data 
+            }));
+          }
+        } catch (error) {
+          console.error('[Control WS] Widget message error:', error);
+        }
+      });
+      
+      ws.on('close', () => {
+        console.log('[Control WS] Widget disconnected:', clientId);
+        controlWidgets.delete(clientId);
+        
+        // Notify control panel
+        if (controlPanelWs && controlPanelWs.readyState === WebSocket.OPEN) {
+          const widgetList = Array.from(controlWidgets.entries()).map(([id, _]) => ({
+            id,
+            username: id.split('_')[1] || 'Unknown',
+            url: 'Unknown',
+            isOnline: true
+          }));
+          controlPanelWs.send(JSON.stringify({ type: 'connectedClients', data: widgetList }));
+        }
+      });
+    }
+  });
+
   // Add session support to Socket.IO
   io.engine.on("initial_headers", (headers: any, request: any) => {
     headers["Access-Control-Allow-Credentials"] = true;
