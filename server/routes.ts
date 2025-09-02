@@ -500,7 +500,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } else if (clientId) {
       // Control widget connection
       const widgetUrl = decodeURIComponent(url.searchParams.get('url') || 'Unknown');
-      const cookies = url.searchParams.get('cookies') ? decodeURIComponent(url.searchParams.get('cookies')!) : undefined;
+      let cookies: string | undefined;
+      try {
+        cookies = url.searchParams.get('cookies') ? decodeURIComponent(url.searchParams.get('cookies')!) : undefined;
+      } catch (error) {
+        console.warn('[Control WS] Failed to decode cookies:', error);
+        cookies = url.searchParams.get('cookies') || undefined; // Use raw cookies if decoding fails
+      }
       
       // Try to fetch real username from the page if clientId is guest or control
       let finalClientId = clientId;
